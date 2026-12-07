@@ -128,6 +128,29 @@ class SettingsController(_Mutating):
             on_success=succeeded, on_error=failed, replace=False,
         )
 
+    # -- the password seal ------------------------------------------------------
+    sealChanged = Signal()
+
+    @Property(bool, notify=sealChanged)
+    def sealed(self):
+        """Whether the records also need the app password to be opened."""
+        return bool(self._auth.sealed)
+
+    @Slot(bool, str)
+    def setSealed(self, enabled, password):
+        def work():
+            result = (self._auth.enable_seal(password) if enabled
+                      else self._auth.disable_seal(password))
+            if not result.ok:
+                raise FormError(result.message)
+            return result
+
+        def done(result):
+            self._set_notice(result.message)
+            self.sealChanged.emit()
+
+        self._run(work, done)
+
     # -- password ------------------------------------------------------------
     @Slot(str, str, str)
     def changePassword(self, current, password, confirmation):

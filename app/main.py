@@ -82,14 +82,10 @@ def prepare_profile(config_path: str):
     from fixed user-facing text when startup must stop.
     """
     from database.db import migrate_legacy_database_location
-    from database.init_db import (
-        DATA_INTEGRITY_MESSAGE, SCHEMA_TOO_NEW_MESSAGE, initialize_database,
-    )
     from services.startup_recovery import (
-        DATA_INTEGRITY_TITLE, RECOVERY_FAILURE_TITLE, SCHEMA_TOO_NEW_TITLE,
-        USER_MESSAGE, StartupRecoveryError, run_startup_recovery,
+        RECOVERY_FAILURE_TITLE, USER_MESSAGE, StartupRecoveryError,
+        run_startup_recovery,
     )
-    from utils.errors import FinancialDataIntegrityError, SchemaTooNewError
     from utils.logging_config import get_logger
 
     try:
@@ -98,9 +94,35 @@ def prepare_profile(config_path: str):
         get_logger().critical("Açılış kurtarması başarısız: %s", exc.outcome)
         return RECOVERY_FAILURE_TITLE, USER_MESSAGE
 
-    _warm_crypto_key()
     migrate_legacy_database_location()
     _snapshot_before_upgrade()
+    if _is_sealed(config_path):
+        # The data key is sealed with the app password: the database is
+        # opened and checked right after sign-in (`open_database`).
+        return None
+    _warm_crypto_key()
+    return open_database()
+
+
+def _is_sealed(config_path: str) -> bool:
+    from utils.config_store import ConfigStore
+    from utils.key_seal import SEAL_FIELD
+
+    try:
+        return bool(ConfigStore(config_path).get("security").get(SEAL_FIELD))
+    except (OSError, ValueError):
+        return False
+
+
+def open_database():
+    """Opens and checks the database; None, or (title, message) to stop."""
+    from database.init_db import (
+        DATA_INTEGRITY_MESSAGE, SCHEMA_TOO_NEW_MESSAGE, initialize_database,
+    )
+    from services.startup_recovery import DATA_INTEGRITY_TITLE, SCHEMA_TOO_NEW_TITLE
+    from utils.errors import FinancialDataIntegrityError, SchemaTooNewError
+    from utils.logging_config import get_logger
+
     try:
         initialize_database()
     except SchemaTooNewError as exc:
@@ -192,6 +214,8 @@ def build(app: QGuiApplication):
         # A new number format rebuilds the screens, as a new language does.
         preferences.formatChanged.connect(controller.languageChanged)
         auth_service = AuthService(store)
+        if auth_service.sealed:
+            auth_service.after_unlock = open_database
         auth = AuthController(controller, auth_service, tasks, app)
         dashboard = DashboardController(tasks, app)
         accounts = AccountsController(tasks, app)
@@ -295,6 +319,7 @@ def build(app: QGuiApplication):
     from app.recovery import RecoveryController
 
     recovery = RecoveryController(app)
+    recovery.store = store
     recovery.imported.connect(lambda: controller.halt(
         say("Recovery key accepted"),
         say("This device can open your records again."),

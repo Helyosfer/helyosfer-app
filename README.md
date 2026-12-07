@@ -47,9 +47,25 @@ currencies.
 - **Budget and other tools.** A monthly budget plan, a calendar, loan and
   deposit calculators, a summary of your spending, and an answer to "how much
   did I have on the 15th of last month".
+- **Everyday entry.** A one-line quick add ("250 market", "+45.000 maaş",
+  "dün 80 taksi kart") that shows what it will record before it does,
+  calendars on every date field, your own keyword rules for categories, a
+  searchable list of every transaction with CSV export, and Undo after a
+  deletion.
+- **Bank statements.** CSV import shows the rows before importing, lets you
+  pick the columns, and understands Turkish banks' files (Windows-1254,
+  headers below a preamble, separate debit/credit columns, card statements).
+- **Cards in detail.** The last statement, its due day, the minimum payment
+  and what is left to pay; reminders for what falls due.
+- **Investments in detail.** Commissions, one row per symbol with the
+  average cost, target-price alerts, the value in dollars and after
+  inflation, and the time each price is from.
 
 Amounts are in Turkish lira. The interface is in English and Turkish, with a
-dark and a light theme.
+dark and a light theme, three text sizes and a choice of number format
+(1.234,56 or 1,234.56). The overview can be arranged: pick its cards and
+their order, and set your pay day so "this month" runs from pay day to pay
+day. Ctrl+1…5 move between sections and F1 lists the other shortcuts.
 
 ## Screenshots
 
@@ -95,6 +111,14 @@ total. It shows no total and tells you why.
   whole content is encrypted with that password. To move to another
   computer, restore the backup there.
 - It collects no usage data and shows no ads.
+
+- **Encrypt with my password** (Settings → Security) seals the encryption
+  key with your password as well: the records then open only with it, even
+  for someone signed in to your Windows account. Forget the password and only
+  a backup or a recovery key brings them back, so save one first.
+- Helyosfer can lock itself after a quiet spell or when the window is
+  minimized, take backups on a schedule, and save a recovery key that opens
+  your records if Windows is reinstalled.
 
 More detail in [key management](docs/KEY_MANAGEMENT.md),
 [backup and recovery](docs/BACKUP_RECOVERY.md) and [SECURITY.md](SECURITY.md).

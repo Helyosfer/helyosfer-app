@@ -30,6 +30,20 @@ def _remove_safety_backups() -> None:
             pass
 
 
+def _unseal_for_reset() -> None:
+    """A sealed profile goes back to an ordinary key before it is erased:
+    the password (and the seal with it) is forgotten by the reset."""
+    from utils import key_seal
+    from utils.crypto import _get_key_provider
+
+    if not key_seal.is_sealed():
+        return
+    inner = _get_key_provider()
+    inner.replace_key(key_seal.unlocked_key(), expected_current=inner.load_key())
+    key_seal.set_sealed(False)
+    key_seal.set_facade(None)
+
+
 def reset_all_data(store) -> None:
     """Empties every table, rebuilds the defaults and forgets the password.
 
@@ -41,6 +55,7 @@ def reset_all_data(store) -> None:
     otherwise a user who reset while locked out would set a new password and
     still be told to wait.
     """
+    _unseal_for_reset()
     with managed_connection() as conn:
         cursor = conn.cursor()
         # Without secure_delete the freed pages keep their old bytes, and an

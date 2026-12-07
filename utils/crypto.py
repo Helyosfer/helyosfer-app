@@ -73,6 +73,11 @@ def _get_aead_key() -> bytes:
     and merely importing it must not create a real key file (see the same
     principle in utils/app_paths.py, which also applied to DB_NAME).
     """
+    from utils import key_seal
+
+    if key_seal.is_sealed():
+        # Never create a key while sealed: the real one is opened at sign-in.
+        return key_seal.unlocked_key()
     return _get_key_provider().get_or_create_key()
 
 
@@ -82,7 +87,12 @@ def key_protection_status():
 
 
 def active_key_provider():
-    """Return the process-cached provider used by encryption operations."""
+    """Return the provider encryption operations use: the sealed view when
+    the profile is sealed with the app password, the key store otherwise."""
+    from utils import key_seal
+
+    if key_seal.is_sealed() and key_seal.facade() is not None:
+        return key_seal.facade()
     return _get_key_provider()
 
 

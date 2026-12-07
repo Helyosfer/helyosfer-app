@@ -671,6 +671,10 @@ EN = {
     "İşlem tutarı çok büyük.": "The amount is too large.",
     "Geçersiz tarih.": "The date could not be read.",
     "Transfer": "Transfer",
+    "Bu cihaz şifrenizle korunan kayıtları açamıyor. Windows yeniden kurulduysa ya da başka bir bilgisayardaysanız kurtarma anahtarınızı veya bir yedeği kullanın.":
+        "This device cannot open the records protected by your password. If Windows was reinstalled or you are on another computer, use your recovery key or a backup.",
+    "Kayıtlarınız artık şifrenizle de korunuyor.": "Your records are now protected by your password as well.",
+    "Şifreyle koruma kapatıldı.": "Protection with your password is off.",
     "Hedef fiyat sıfırdan büyük olmalıdır.": "A target price must be greater than 0.",
     "Alt sınır üst sınırdan küçük olmalıdır.": "The lower target must be below the upper one.",
     "Komisyon negatif olamaz.": "The commission cannot be negative.",

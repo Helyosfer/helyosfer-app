@@ -1184,4 +1184,22 @@ TEXT = {
         "İçgörülerde",
     " The balance earns {0} a year.":
         " Bakiye yılda {0} getiri sağlar.",
+
+    # -- password seal -----------------------------------------------------
+    "Encrypt with my password":
+        "Şifremle de şifrele",
+    "On. The records open only with your password on this device. If you forget it, only a backup or a recovery key brings them back.":
+        "Açık. Kayıtlar bu cihazda yalnızca şifrenizle açılır. Şifrenizi unutursanız onları ancak bir yedek ya da kurtarma anahtarı geri getirir.",
+    "Off. The password locks the window; Windows protects the key. Turn on so that the records cannot be opened without your password, even by someone signed in to your Windows account.":
+        "Kapalı. Şifre pencereyi kilitler, anahtarı Windows korur. Açarsanız kayıtlar, Windows hesabınıza giriş yapmış biri tarafından bile şifreniz olmadan açılamaz.",
+    "Encrypt your records with your password?":
+        "Kayıtlarınız şifrenizle de şifrelensin mi?",
+    "Stop encrypting with your password?":
+        "Şifreyle şifreleme kapatılsın mı?",
+    "From now on the records can only be opened with your password. If you forget it, there is no way back except a backup or a recovery key; save one first.":
+        "Bundan sonra kayıtlar yalnızca şifrenizle açılabilir. Şifrenizi unutursanız bir yedek ya da kurtarma anahtarı dışında geri dönüş yolu yoktur; önce birini kaydedin.",
+    "The records will again open on this Windows account without your password.":
+        "Kayıtlar bu Windows hesabında yeniden şifreniz olmadan açılır.",
+    "Your password":
+        "Şifreniz",
 }

@@ -19,6 +19,8 @@ class RecoveryController(QObject):
     imported = Signal()
     saved = Signal()
 
+    store = None  # the settings store, set by main.build when there is one
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self._message = ""
@@ -48,11 +50,24 @@ class RecoveryController(QObject):
 
         from app.settings import local_path
 
+        from utils import key_seal
+        from utils.crypto import _get_key_provider
+
         self._busy = True
         self.changed.emit()
         try:
-            import_recovery_package(
-                local_path(url), passphrase, active_key_provider(), DB_NAME)
+            sealed = key_seal.is_sealed()
+            # Sealed, the device key is what was lost: the recovered data key
+            # goes into the key store itself and the seal is dropped. The
+            # user can seal it again from Settings.
+            provider = _get_key_provider() if sealed else active_key_provider()
+            import_recovery_package(local_path(url), passphrase, provider, DB_NAME)
+            if sealed and self.store is not None:
+                security = self.store.get("security")
+                security.pop(key_seal.SEAL_FIELD, None)
+                self.store.put("security", **security)
+                key_seal.set_sealed(False)
+                key_seal.set_facade(None)
         except (HelyosferError, ValueError, OSError) as error:
             get_logger().warning("Kurtarma anahtarı kullanılamadı: %s",
                                  type(error).__name__)
