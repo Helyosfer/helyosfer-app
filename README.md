@@ -24,7 +24,7 @@ and the only thing it goes online for is the price of shares, gold and
 currencies.
 
 > [!NOTE]
-> Current release: **0.2.0**. So far I am the only one who has used it,
+> Current release: **0.3.0**. So far I am the only one who has used it,
 > and not for long. I installed it on two computers and the tests pass, but
 > there are bound to be things I missed. Take a backup now and then
 > (Settings → Create backup) if the records matter to you. If something goes
@@ -67,7 +67,7 @@ currencies.
   Helyosfer can keep running in the tray and start with Windows.
 - **A bit of life.** A debt or goal you add slides in and its figure counts
   up; a payment moves the bar on; paying off a debt or reaching a goal is
-  celebrated with confetti. "Reduce motion" in Settings turns all of it off.
+  celebrated with confetti. Settings → Animations turns all of it off.
 
 Amounts are in Turkish lira. The interface is in English and Turkish, with a
 dark and a light theme, three text sizes and a choice of number format
