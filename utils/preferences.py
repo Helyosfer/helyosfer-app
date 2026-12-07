@@ -20,6 +20,7 @@ AUTO_LOCK_MINUTES = (0, 1, 5, 15, 30, 60)
 BACKUP_INTERVALS = ("off", "daily", "weekly", "monthly")
 DASHBOARD_CARDS = ("balance", "upcoming", "budget", "goals", "payday", "recent")
 DEFAULT_PERIODS = ("Bugün", "1 Hafta", "1 Ay", "1 Yıl")
+SUMMARY_KINDS = ("off", "daily", "weekly")
 
 
 def _default_gold():
@@ -52,6 +53,18 @@ class Preferences:
     # Yearly inflation the user assumes (e.g. the latest TUFE); 0 turns the
     # "real" return off.
     inflation_percent: float = 0.0
+    # Notifications (Settings > Notifications).
+    notify: bool = True
+    notify_desktop: bool = True
+    notify_income: bool = True
+    notify_automatic: bool = True
+    notify_large_expense: bool = True
+    large_expense_amount: float = 5000.0
+    notify_budget: bool = True
+    notify_summary: str = "weekly"
+    notify_amounts: bool = True
+    close_to_tray: bool = False
+    start_with_windows: bool = False
 
     @classmethod
     def from_mapping(cls, raw) -> "Preferences":
@@ -96,7 +109,9 @@ def _check(name, value):
         if value not in AUTO_LOCK_MINUTES:
             raise ValueError(name)
     elif name in ("lock_on_minimize", "reminders", "budget_rollover",
-                  "tips_seen"):
+                  "tips_seen", "notify", "notify_desktop", "notify_income",
+                  "notify_automatic", "notify_large_expense", "notify_budget",
+                  "notify_amounts", "close_to_tray", "start_with_windows"):
         if not isinstance(value, bool):
             raise ValueError(name)
     elif name == "backup_interval":
@@ -128,6 +143,13 @@ def _check(name, value):
         if not isinstance(value, list) or not all(
             isinstance(item, str) for item in value
         ):
+            raise ValueError(name)
+    elif name == "large_expense_amount":
+        value = float(value)
+        if not 1 <= value <= 10 ** 9:
+            raise ValueError(name)
+    elif name == "notify_summary":
+        if value not in SUMMARY_KINDS:
             raise ValueError(name)
     elif name == "inflation_percent":
         value = float(value)

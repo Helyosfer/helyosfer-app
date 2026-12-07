@@ -299,6 +299,18 @@ def _initialize_database(conn):
         cursor.execute("ALTER TABLE categories ADD COLUMN color TEXT NOT NULL DEFAULT ''")
     # The user's own "this word means that category" rules, used by quick
     # add and CSV import before the built-in guesses.
+    # What Helyosfer told the user (services/notification_service.py).
+    cursor.execute(
+        "CREATE TABLE IF NOT EXISTS notifications ("
+        " id INTEGER PRIMARY KEY AUTOINCREMENT,"
+        " created_at TEXT NOT NULL,"
+        " kind TEXT NOT NULL,"
+        " dedupe_key TEXT NOT NULL UNIQUE,"
+        " payload TEXT NOT NULL,"
+        " section TEXT NOT NULL DEFAULT '',"
+        " is_read INTEGER NOT NULL DEFAULT 0,"
+        " delivered INTEGER NOT NULL DEFAULT 0)"
+    )
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS category_rules (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
