@@ -15,6 +15,8 @@ Sheet {
     property bool secret: false
     property bool money: false
     property bool danger: false
+    // Off for a plain "are you sure?": no field is shown.
+    property bool asksText: true
     signal submitted(string text)
 
     function openFor(item, initialText) {
@@ -22,8 +24,10 @@ Sheet {
         field.text = initialText === undefined ? "" : initialText
         source.clearMessage()
         open()
-        field.input.forceActiveFocus()
-        field.input.selectAll()
+        if (asksText) {
+            field.input.forceActiveFocus()
+            field.input.selectAll()
+        }
     }
 
     Connections {
@@ -33,6 +37,7 @@ Sheet {
 
     Field {
         id: field
+        visible: root.asksText
         width: parent.width
         label: root.fieldLabel
         placeholder: root.fieldPlaceholder

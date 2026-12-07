@@ -289,15 +289,24 @@ class AppController(QObject):
     def failureNote(self):
         return self._failure_note
 
+    @Property(bool, notify=failureChanged)
+    def failureRecoverable(self):
+        """True when startup stopped, where a recovery key may help."""
+        return getattr(self, "_failure_recoverable", False)
+
     def fail(self, title: str, message: str) -> None:
         """Fail-closed startup surface: only fixed, safe text reaches the user."""
+        self._failure_recoverable = True
         self.halt(
             tr(title), tr(message),
             say("Nothing was changed. Close this window when you are ready."),
+            recoverable=True,
         )
 
-    def halt(self, title: str, message: str, note: str = "") -> None:
+    def halt(self, title: str, message: str, note: str = "",
+             recoverable: bool = False) -> None:
         """Replaces the application with a notice that can only be closed."""
+        self._failure_recoverable = recoverable
         self._failure_title = title
         self._failure_message = message
         self._failure_note = note
