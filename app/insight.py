@@ -298,6 +298,13 @@ class ScenarioController(_Mutating):
 
     @Slot(str, str, str, str)
     def run(self, income_text, expense_text, one_time_text, horizon):
+        self.runWithReturn(income_text, expense_text, one_time_text, horizon, "")
+
+    @Slot(str, str, str, str, str)
+    def runWithReturn(self, income_text, expense_text, one_time_text, horizon,
+                      return_text):
+        """`return_text`: a yearly return on the balance, in per cent; empty
+        for none (the projection used to add a hidden 3.7 % a year)."""
         if self._busy:
             return
         try:
@@ -305,6 +312,9 @@ class ScenarioController(_Mutating):
             expense_pct = read_percent(expense_text, say("spending change"))
             one_time = read_signed_amount(one_time_text)
             days = int(horizon or 90)
+            yearly = (read_percent(return_text, say("yearly return"))
+                      if (return_text or "").strip() else 0.0)
+            daily_rate = (1 + yearly / 100) ** (1 / 365) - 1
         except ValueError as error:
             self._set_message(user_message(error))
             return
@@ -320,7 +330,7 @@ class ScenarioController(_Mutating):
                 metrics["projection_daily_income"],
                 metrics["projection_daily_expense"],
                 income_delta_pct=income_pct, expense_delta_pct=expense_pct,
-                days=days, one_time_adjustment=one_time,
+                days=days, one_time_adjustment=one_time, r=daily_rate,
             )
 
         def done(result):
@@ -347,6 +357,8 @@ class ScenarioController(_Mutating):
                 ],
                 "note": (
                     say("Based on your last 30 days: about {0} ₺ in and {1} ₺ out a month.", format_amount(inputs['base_daily_income'] * 30), format_amount(inputs['base_daily_expense'] * 30))
+                    + (say(" The balance earns {0} a year.", written_percent(yearly, 1))
+                       if yearly else "")
                 ),
             }
             self.resultChanged.emit()

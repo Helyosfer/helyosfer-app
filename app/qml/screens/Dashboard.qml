@@ -203,6 +203,62 @@ Flickable {
             }
         }
 
+        // -- Getting started, until the user puts it away ---------------
+        Card {
+            objectName: "gettingStarted"
+            width: parent.width
+            visible: prefs !== null && !prefs.tipsSeen
+            Column {
+                width: parent.width
+                spacing: 8
+                Item {
+                    width: parent.width
+                    height: startTitle.height
+                    Text {
+                        id: startTitle
+                        text: qsTr("Getting started")
+                        color: Theme.text
+                        font.family: Theme.uiFont
+                        font.pixelSize: Theme.size(13)
+                        font.weight: Font.DemiBold
+                    }
+                    PrimaryButton {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        compact: true; quiet: true
+                        text: qsTr("Got it")
+                        onClicked: prefs.dismissTips()
+                    }
+                }
+                Repeater {
+                    model: [
+                        { text: qsTr("Add your cards and accounts, with a card's statement day."), section: "cards" },
+                        { text: qsTr("Add what repeats: rent, bills, salary. Automatic ones record themselves."), section: "subscriptions" },
+                        { text: qsTr("Bring in past months from your bank's statement (Settings, Import)."), section: "settings" },
+                        { text: qsTr("Plan the month's budget and set your pay day."), section: "tools" },
+                        { text: qsTr("Turn on scheduled backups and save a recovery key."), section: "settings" },
+                        { text: qsTr("Type “250 market” above to add spending in one line. F1 lists the shortcuts."), section: "" }
+                    ]
+                    AbstractButton {
+                        required property var modelData
+                        required property int index
+                        width: parent.width
+                        height: stepText.implicitHeight + 6
+                        enabled: modelData.section.length > 0
+                        onClicked: root.openRequested(modelData.section, "")
+                        contentItem: Text {
+                            id: stepText
+                            text: (index + 1) + ".  " + modelData.text
+                            color: parent.hovered && parent.enabled ? Theme.accent : Theme.text
+                            font.family: Theme.uiFont
+                            font.pixelSize: Theme.size(13)
+                            wrapMode: Text.WordWrap
+                        }
+                    }
+                }
+            }
+        }
+
         // -- Reminders (Settings > Reminders) ------------------------------
         Card {
             id: remindersCard

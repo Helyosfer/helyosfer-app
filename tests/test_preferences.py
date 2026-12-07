@@ -73,5 +73,47 @@ class PaydayTest(unittest.TestCase):
                          datetime.date(2026, 11, 8))
 
 
+
+class InsightExclusionTest(unittest.TestCase):
+    def setUp(self):
+        from unittest import mock
+
+        self._tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(self._tmp.cleanup)
+        patch = mock.patch("database.db.DB_NAME",
+                           os.path.join(self._tmp.name, "finance.db"))
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.addCleanup(preferences.apply, preferences.Preferences())
+        from database.init_db import initialize_database
+        from services.account_service import AccountService
+        from services.transaction_service import TransactionService
+
+        initialize_database()
+        account = AccountService.create_account("Banka", "checking", 1000.0)
+        for category in ("Süpermarket", "Tatil/Konaklama"):
+            TransactionService.add_transaction(
+                account, 100.0, "expense", category, "x",
+                detect_subscription=False)
+
+    def test_a_category_left_out_of_insights_is_not_counted(self):
+        from services.insights_service import _load_transactions
+
+        self.assertEqual(len(_load_transactions(30, ("expense",))), 2)
+        preferences.apply(preferences.Preferences(
+            insight_excluded_categories=["Tatil/Konaklama"]))
+        records = _load_transactions(30, ("expense",))
+        self.assertEqual([r["category"] for r in records], ["Süpermarket"])
+
+    def test_a_yearly_return_grows_the_balance(self):
+        from services.projection_service import simulate_scenario
+
+        daily = (1.10) ** (1 / 365) - 1
+        result = simulate_scenario(1000, 0, 0, days=365, r=daily)
+        self.assertAlmostEqual(result["base_final"], 1100, delta=1)
+        flat = simulate_scenario(1000, 0, 0, days=365)
+        self.assertEqual(flat["base_final"], 1000)
+
+
 if __name__ == "__main__":
     unittest.main()
