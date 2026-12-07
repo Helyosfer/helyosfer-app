@@ -1202,4 +1202,100 @@ TEXT = {
         "Kayıtlar bu Windows hesabında yeniden şifreniz olmadan açılır.",
     "Your password":
         "Şifreniz",
+
+    # -- notifications -----------------------------------------------------
+    "Notifications":
+        "Bildirimler",
+    "Notify me":
+        "Bana bildir",
+    "Money coming in, automatic payments, large spending and budget limits appear behind the bell, and as Windows notifications.":
+        "Gelen para, otomatik ödemeler, büyük harcamalar ve bütçe sınırları zilin altında ve Windows bildirimi olarak görünür.",
+    "Money coming in":
+        "Gelen para",
+    "Salary and every other income.":
+        "Maaş ve diğer bütün gelirler.",
+    "Automatic payments":
+        "Otomatik ödemeler",
+    "Recurring payments and installments taken by themselves.":
+        "Kendiliğinden alınan düzenli ödemeler ve taksitler.",
+    "Budget limits":
+        "Bütçe sınırları",
+    "When a category reaches its warning level, and when it passes its plan.":
+        "Bir kategori uyarı seviyesine geldiğinde ve planını aştığında.",
+    "Windows notifications":
+        "Windows bildirimleri",
+    "Also show them in the corner of the screen, even while Helyosfer is in the background.":
+        "Helyosfer arka plandayken bile ekranın köşesinde de göster.",
+    "Show amounts":
+        "Tutarları göster",
+    "Turn off so that a notification on the screen does not show figures.":
+        "Ekrandaki bildirimde rakam görünmesin diye kapatın.",
+    "Large spending":
+        "Büyük harcama",
+    "A notification for any single spending of at least this much.":
+        "Tek seferde en az bu kadarlık her harcama için bildirim.",
+    "Summary":
+        "Özet",
+    "What came in and went out: each evening for the day, or each Monday for the week before.":
+        "Gelen ve giden: her akşam o gün için ya da her pazartesi geçen hafta için.",
+    "Keep running in the tray":
+        "Bildirim alanında çalışmaya devam et",
+    "Closing the window leaves Helyosfer in the notification area, so notifications still arrive. Quit from its tray menu.":
+        "Pencereyi kapatınca Helyosfer bildirim alanında kalır ve bildirimler gelmeye devam eder. Tamamen çıkmak için simgenin menüsünü kullanın.",
+    "Start with Windows":
+        "Windows ile başlat",
+    "Helyosfer starts in the tray when you sign in to Windows.":
+        "Windows'a giriş yaptığınızda Helyosfer bildirim alanında başlar.",
+    "Mark all read":
+        "Tümünü okundu say",
+    "Clear":
+        "Temizle",
+    "Nothing yet. Money coming in, automatic payments and budget limits will show here.":
+        "Henüz bir şey yok. Gelen para, otomatik ödemeler ve bütçe sınırları burada görünecek.",
+    "{0} new transactions":
+        "{0} yeni işlem",
+    "just now":
+        "az önce",
+    "{0} min ago":
+        "{0} dk önce",
+    "Money came in":
+        "Para geldi",
+    "Automatic payment taken":
+        "Otomatik ödeme alındı",
+    "New transactions":
+        "Yeni işlemler",
+    "Over budget: {0}":
+        "Bütçe aşıldı: {0}",
+    "{0} has used {1} % of its budget":
+        "{0} bütçesinin %{1} kadarı kullanıldı",
+    "{0} spent of {1}":
+        "{1} planın {0} kadarı harcandı",
+    "Payment to make":
+        "Yapılacak ödeme",
+    "Last week":
+        "Geçen hafta",
+    "out {0}":
+        "çıkan {0}",
+    "Card statement due":
+        "Kart ekstresi ödenecek",
+    "Savings goal behind":
+        "Birikim hedefi geride",
+    "Target price reached":
+        "Hedef fiyata ulaşıldı",
+    "{0}: due {1}":
+        "{0}: son gün {1}",
+    "net {0}":
+        "net {0}",
+    "Quit":
+        "Çık",
+    "in {0}":
+        "giren {0}",
+    "{0} left to pay":
+        "ödenecek {0}",
+    "Every evening":
+        "Her akşam",
+    "Every Monday":
+        "Her pazartesi",
+    "Enter the amount as a number, for example 5.000.":
+        "Tutarı sayı olarak girin; örneğin 5.000.",
 }

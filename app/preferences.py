@@ -295,3 +295,85 @@ class PreferencesController(QObject):
     @Slot()
     def dismissTips(self):
         self._set(tips_seen=True)
+
+
+    # -- notifications -------------------------------------------------------------
+    @Property("QVariantMap", notify=changed)
+    def notifications(self):
+        p = self._prefs
+        return {
+            "on": p.notify, "desktop": p.notify_desktop, "income": p.notify_income,
+            "automatic": p.notify_automatic, "large": p.notify_large_expense,
+            "budget": p.notify_budget, "amounts": p.notify_amounts,
+            "summary": p.notify_summary,
+            "largeAmount": format_plain(p.large_expense_amount),
+        }
+
+    @Slot(str, bool)
+    def setNotify(self, key, enabled):
+        names = {
+            "on": "notify", "desktop": "notify_desktop", "income": "notify_income",
+            "automatic": "notify_automatic", "large": "notify_large_expense",
+            "budget": "notify_budget", "amounts": "notify_amounts",
+        }
+        if key in names:
+            self._set(**{names[key]: bool(enabled)})
+
+    @Property("QVariantList", constant=True)
+    def summaryKinds(self):
+        return [{"key": "off", "label": say("Off")},
+                {"key": "daily", "label": say("Every evening")},
+                {"key": "weekly", "label": say("Every Monday")}]
+
+    @Slot(str)
+    def setSummary(self, kind):
+        self._set(notify_summary=kind)
+
+    @Slot(str)
+    def setLargeAmount(self, text):
+        from utils.formatters import parse_amount
+
+        try:
+            value = parse_amount(text, max_decimals=2)
+        except ValueError:
+            self._message = say("Enter the amount as a number, for example 5.000.")
+            self.changed.emit()
+            return
+        self._set(large_expense_amount=value)
+
+    @Property(bool, notify=changed)
+    def closeToTray(self):
+        return bool(self._prefs.close_to_tray)
+
+    @Slot(bool)
+    def setCloseToTray(self, enabled):
+        self._set(close_to_tray=bool(enabled))
+
+    @Property(bool, notify=changed)
+    def startWithWindows(self):
+        return bool(self._prefs.start_with_windows)
+
+    @Property(bool, constant=True)
+    def canStartWithWindows(self):
+        import sys
+
+        return sys.platform == "win32" and bool(getattr(sys, "frozen", False))
+
+    @Slot(bool)
+    def setStartWithWindows(self, enabled):
+        from app.notify import set_start_with_windows
+
+        try:
+            if set_start_with_windows(bool(enabled)):
+                self._set(start_with_windows=bool(enabled))
+        except OSError:
+            get_logger().exception("Windows ile başlatma ayarlanamadı")
+            self._message = say("That setting could not be saved.")
+            self.changed.emit()
+
+
+def format_plain(value) -> str:
+    from app.controllers import format_amount
+
+    text = format_amount(value)
+    return text[:-3] if text.endswith((",00", ".00")) else text

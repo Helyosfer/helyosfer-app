@@ -281,6 +281,83 @@ Item {
             }
 
             Section {
+                heading: qsTr("Notifications")
+                SettingRow {
+                    title: qsTr("Notify me")
+                    detail: qsTr("Money coming in, automatic payments, large spending and budget limits appear behind the bell, and as Windows notifications.")
+                    Toggle {
+                        objectName: "notifyToggle"
+                        checked: prefs.notifications.on
+                        onToggled: prefs.setNotify("on", checked)
+                    }
+                }
+                Repeater {
+                    model: [
+                        { key: "income", title: qsTr("Money coming in"), detail: qsTr("Salary and every other income.") },
+                        { key: "automatic", title: qsTr("Automatic payments"), detail: qsTr("Recurring payments and installments taken by themselves.") },
+                        { key: "budget", title: qsTr("Budget limits"), detail: qsTr("When a category reaches its warning level, and when it passes its plan.") },
+                        { key: "desktop", title: qsTr("Windows notifications"), detail: qsTr("Also show them in the corner of the screen, even while Helyosfer is in the background.") },
+                        { key: "amounts", title: qsTr("Show amounts"), detail: qsTr("Turn off so that a notification on the screen does not show figures.") }
+                    ]
+                    SettingRow {
+                        required property var modelData
+                        visible: prefs.notifications.on
+                        title: modelData.title
+                        detail: modelData.detail
+                        Toggle {
+                            checked: prefs.notifications[modelData.key]
+                            Accessible.name: modelData.title
+                            onToggled: prefs.setNotify(modelData.key, checked)
+                        }
+                    }
+                }
+                SettingRow {
+                    visible: prefs.notifications.on
+                    title: qsTr("Large spending")
+                    detail: qsTr("A notification for any single spending of at least this much.")
+                    Toggle {
+                        checked: prefs.notifications.large
+                        Accessible.name: qsTr("Large spending")
+                        onToggled: prefs.setNotify("large", checked)
+                    }
+                    Field {
+                        width: 110
+                        money: true
+                        text: prefs.notifications.largeAmount
+                        input.onEditingFinished: prefs.setLargeAmount(text)
+                    }
+                }
+                SettingRow {
+                    visible: prefs.notifications.on
+                    title: qsTr("Summary")
+                    detail: qsTr("What came in and went out: each evening for the day, or each Monday for the week before.")
+                    Segmented {
+                        model: prefs.summaryKinds
+                        current: prefs.notifications.summary
+                        onChosen: function (key) { prefs.setSummary(key) }
+                    }
+                }
+                SettingRow {
+                    visible: notices && notices.trayAvailable
+                    title: qsTr("Keep running in the tray")
+                    detail: qsTr("Closing the window leaves Helyosfer in the notification area, so notifications still arrive. Quit from its tray menu.")
+                    Toggle {
+                        checked: prefs.closeToTray
+                        onToggled: prefs.setCloseToTray(checked)
+                    }
+                }
+                SettingRow {
+                    visible: prefs.canStartWithWindows
+                    title: qsTr("Start with Windows")
+                    detail: qsTr("Helyosfer starts in the tray when you sign in to Windows.")
+                    Toggle {
+                        checked: prefs.startWithWindows
+                        onToggled: prefs.setStartWithWindows(checked)
+                    }
+                }
+            }
+
+            Section {
                 heading: qsTr("Reminders")
                 SettingRow {
                     title: qsTr("Remind me of what falls due")

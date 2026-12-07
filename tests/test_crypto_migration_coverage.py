@@ -177,6 +177,12 @@ class MigrationCoversEveryEncryptedTableTest(unittest.TestCase):
                     "VALUES ('2026-08-01', 'test', 'legacy-json', ?, ?)",
                     ("goal_name", "payload"),
                 ),
+                "notifications": (
+                    "INSERT INTO notifications (created_at, kind, dedupe_key,"
+                    " payload, section) VALUES ('2026-08-01', 'income',"
+                    " hex(randomblob(8)), ?, 'overview')",
+                    ("payload",),
+                ),
             }
             self.assertEqual(
                 set(inserts), set(ENCRYPTED_FIELDS),

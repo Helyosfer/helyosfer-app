@@ -148,6 +148,50 @@ Rectangle {
             anchors.margins: 12
             spacing: 2
 
+            // The bell: what Helyosfer has told about, with a count of the unread.
+            NavItem {
+                id: bell
+                objectName: "bell"
+                width: parent.width
+                visible: notices !== null
+                text: qsTr("Notifications")
+                glyph: "\uEA8F"
+                onClicked: noticePanel.opened ? noticePanel.close() : noticePanel.open()
+                Rectangle {
+                    id: badge
+                    visible: notices !== null && notices.unread > 0
+                    anchors.right: parent.right
+                    anchors.rightMargin: 10
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.max(20, countText.implicitWidth + 10)
+                    height: 20
+                    radius: 10
+                    color: Theme.accent
+                    Text {
+                        id: countText
+                        anchors.centerIn: parent
+                        text: notices ? (notices.unread > 99 ? "99+" : notices.unread) : ""
+                        color: Theme.onAccent
+                        font.family: Theme.uiFont
+                        font.pixelSize: Theme.size(11)
+                        font.weight: Font.DemiBold
+                    }
+                    // A new notification makes the count pulse once.
+                    property int seen: 0
+                    SequentialAnimation {
+                        id: pulse
+                        NumberAnimation { target: badge; property: "scale"; to: 1.35; duration: Theme.fast; easing.type: Easing.OutBack }
+                        NumberAnimation { target: badge; property: "scale"; to: 1.0; duration: Theme.medium; easing.type: Easing.OutCubic }
+                    }
+                    Connections {
+                        target: notices
+                        function onChanged() {
+                            if (notices.unread > badge.seen) pulse.restart()
+                            badge.seen = notices.unread
+                        }
+                    }
+                }
+            }
             NavItem {
                 width: parent.width
                 text: Theme.dark ? qsTr("Light theme") : qsTr("Dark theme")
@@ -475,6 +519,181 @@ Rectangle {
                     color: Theme.muted
                     font.family: Theme.uiFont
                     font.pixelSize: Theme.size(13)
+                }
+            }
+        }
+    }
+
+    Connections {
+        target: notices
+        function onOpenRequested(section) { noticePanel.close(); root.open(section) }
+    }
+
+    Popup {
+        id: noticePanel
+        objectName: "noticePanel"
+        x: rail.width + 8
+        y: Math.max(12, root.height - height - 12)
+        width: 400
+        height: Math.min(root.height - 24, 560)
+        padding: 0
+        modal: false
+        focus: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        onOpened: if (notices) notices.check()
+        onClosed: if (notices && notices.unread > 0) notices.markAllRead()
+
+        enter: Transition {
+            ParallelAnimation {
+                NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.medium }
+                NumberAnimation { property: "x"; from: rail.width - 12; to: rail.width + 8; duration: Theme.medium; easing.type: Easing.OutCubic }
+            }
+        }
+        exit: Transition {
+            NumberAnimation { property: "opacity"; to: 0; duration: Theme.fast }
+        }
+
+        background: Rectangle {
+            color: Theme.panel
+            radius: Theme.radius + 2
+            border.width: 1
+            border.color: Theme.line
+        }
+
+        contentItem: Column {
+            Item {
+                width: noticePanel.width
+                height: 52
+                Text {
+                    x: 18
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: qsTr("Notifications")
+                    color: Theme.text
+                    font.family: Theme.uiFont
+                    font.pixelSize: Theme.size(15)
+                    font.weight: Font.DemiBold
+                }
+                Row {
+                    anchors.right: parent.right
+                    anchors.rightMargin: 12
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 6
+                    PrimaryButton {
+                        compact: true; quiet: true
+                        visible: notices && notices.unread > 0
+                        text: qsTr("Mark all read")
+                        onClicked: notices.markAllRead()
+                    }
+                    PrimaryButton {
+                        compact: true; quiet: true
+                        visible: notices && notices.items.length > 0
+                        text: qsTr("Clear")
+                        onClicked: notices.clearAll()
+                    }
+                }
+                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.lineSoft }
+            }
+
+            ListView {
+                id: noticeList
+                width: noticePanel.width
+                height: noticePanel.height - 52
+                clip: true
+                model: notices ? notices.items : []
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+
+                Text {
+                    anchors.centerIn: parent
+                    visible: noticeList.count === 0
+                    width: parent.width - 48
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
+                    text: qsTr("Nothing yet. Money coming in, automatic payments and budget limits will show here.")
+                    color: Theme.faint
+                    font.family: Theme.uiFont
+                    font.pixelSize: Theme.size(13)
+                }
+
+                delegate: AbstractButton {
+                    id: notice
+                    required property var modelData
+                    required property int index
+                    width: ListView.view.width
+                    height: noticeBody.implicitHeight + 24
+                    hoverEnabled: true
+                    onClicked: notices.open(modelData.section)
+                    Accessible.name: modelData.title + ". " + modelData.body
+
+                    // Each row slides in, one a little after another.
+                    opacity: 0
+                    Component.onCompleted: arrive.start()
+                    SequentialAnimation {
+                        id: arrive
+                        PauseAnimation { duration: Math.min(notice.index, 8) * (Theme.fast / 3) }
+                        ParallelAnimation {
+                            NumberAnimation { target: notice; property: "opacity"; to: 1; duration: Theme.medium }
+                            NumberAnimation { target: shift; property: "x"; from: 16; to: 0; duration: Theme.medium; easing.type: Easing.OutCubic }
+                        }
+                    }
+                    transform: Translate { id: shift }
+
+                    background: Rectangle {
+                        color: notice.hovered ? Theme.raised : "transparent"
+                        Behavior on color { ColorAnimation { duration: Theme.fast } }
+                        Rectangle {
+                            visible: !notice.modelData.read
+                            width: 3; height: parent.height - 16
+                            anchors.verticalCenter: parent.verticalCenter
+                            radius: 2
+                            color: Theme.accent
+                        }
+                        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.lineSoft }
+                    }
+                    contentItem: Item {
+                        Rectangle {
+                            id: dot
+                            x: 16
+                            y: 18
+                            width: 10; height: 10; radius: 5
+                            color: notice.modelData.tone > 0 ? Theme.up
+                                : notice.modelData.tone < 0 ? Theme.warn : Theme.accent
+                        }
+                        Column {
+                            id: noticeBody
+                            x: 38
+                            y: 12
+                            width: parent.width - 38 - 70
+                            spacing: 3
+                            Text {
+                                width: parent.width
+                                text: notice.modelData.title
+                                color: Theme.text
+                                font.family: Theme.uiFont
+                                font.pixelSize: Theme.size(13)
+                                font.weight: notice.modelData.read ? Font.Normal : Font.DemiBold
+                                wrapMode: Text.WordWrap
+                            }
+                            Text {
+                                width: parent.width
+                                visible: text.length > 0
+                                text: notice.modelData.body
+                                color: Theme.muted
+                                font.family: Theme.uiFont
+                                font.pixelSize: Theme.size(12)
+                                wrapMode: Text.WordWrap
+                            }
+                        }
+                        Text {
+                            anchors.right: parent.right
+                            anchors.rightMargin: 16
+                            y: 13
+                            text: notice.modelData.when
+                            color: Theme.faint
+                            font.family: Theme.uiFont
+                            font.pixelSize: Theme.size(11)
+                        }
+                    }
                 }
             }
         }
