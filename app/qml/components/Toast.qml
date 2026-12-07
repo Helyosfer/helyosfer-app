@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls
 import ".."
 
 // A short confirmation that rises from the bottom edge, stays a moment and
@@ -6,8 +7,17 @@ import ".."
 Rectangle {
     id: root
 
-    function show(message) {
+    // With `action`, the notice carries a button (such as Undo) and stays
+    // long enough to be used; `acted` fires when it is pressed, `gone` when
+    // the notice leaves either way.
+    property string action: ""
+    signal acted()
+    signal gone()
+
+    function show(message, actionText) {
         label.text = message
+        action = actionText === undefined ? "" : actionText
+        stay.interval = action.length ? 6000 : 1900
         leaving.stop()
         arriving.restart()
         stay.restart()
@@ -19,6 +29,7 @@ Rectangle {
     z: 900
     width: row.implicitWidth + 32
     height: 38
+    // Clicks reach the action button; the rest of the notice ignores them.
     radius: 19
     color: Theme.raised
     border.width: 1
@@ -46,6 +57,25 @@ Rectangle {
             font.family: Theme.uiFont
             font.pixelSize: Theme.size(13)
         }
+        AbstractButton {
+            id: actionButton
+            objectName: "toastAction"
+            visible: root.action.length > 0
+            anchors.verticalCenter: parent.verticalCenter
+            height: 26
+            width: actionLabel.implicitWidth + 16
+            onClicked: { root.acted(); stay.stop(); leaving.restart() }
+            contentItem: Text {
+                id: actionLabel
+                text: root.action
+                color: Theme.accent
+                font.family: Theme.uiFont
+                font.pixelSize: Theme.size(13)
+                font.weight: Font.DemiBold
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+            }
+        }
     }
 
     ParallelAnimation {
@@ -58,5 +88,6 @@ Rectangle {
         id: leaving
         NumberAnimation { target: root; property: "opacity"; to: 0; duration: Theme.medium }
         NumberAnimation { target: lift; property: "y"; to: 8; duration: Theme.medium }
+        onFinished: root.gone()
     }
 }

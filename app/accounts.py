@@ -409,7 +409,9 @@ class TransactionFormController(_Mutating):
         super().__init__(tasks, parent)
         self._last_pending = False
         self._category_revision = 0
+        self._removed = None
         self.saved.connect(self.stateChanged)
+        self.saved.connect(lambda: self.undoChanged.emit())
 
     @Property(str, notify=stateChanged)
     def todayText(self):
@@ -504,10 +506,46 @@ class TransactionFormController(_Mutating):
     @Slot(int)
     def remove(self, transaction_id):
         def work():
-            from services.transaction_edit_service import delete_transaction
+            from services.transaction_edit_service import PLAIN, delete_transaction
 
-            delete_transaction(transaction_id)
+            removed = delete_transaction(transaction_id)
             self._last_pending = False
+            # A plain transaction can be put back as it was. One the app
+            # wrote (a card payment, a trade) is undone together with its
+            # other half, and is entered again from its own screen instead.
+            self._removed = removed if removed.get("kind") == PLAIN else None
+
+        self._mutate(work)
+
+    undoChanged = Signal()
+
+    @Property(bool, notify=undoChanged)
+    def canUndo(self):
+        return getattr(self, "_removed", None) is not None
+
+    @Slot()
+    def forgetUndo(self):
+        if getattr(self, "_removed", None) is not None:
+            self._removed = None
+            self.undoChanged.emit()
+
+    @Slot()
+    def undoRemove(self):
+        """Puts the last deleted plain transaction back, on its own date."""
+        removed = getattr(self, "_removed", None)
+        if removed is None:
+            return
+
+        def work():
+            from services.transaction_service import TransactionService
+
+            TransactionService.add_transaction(
+                removed["account_id"], removed["amount"], removed["type"],
+                removed["category"], removed["description"],
+                transaction_date=removed["date"], detect_subscription=False,
+                enforce_credit_limit=False,
+            )
+            self._removed = None
 
         self._mutate(work)
 

@@ -1026,4 +1026,42 @@ TEXT = {
         "Şu kategoriye koy",
     "Add rule":
         "Kural ekle",
+
+    # -- transaction list --------------------------------------------------
+    "All transactions":
+        "Tüm işlemler",
+    "Transaction deleted":
+        "İşlem silindi",
+    "Undo":
+        "Geri al",
+    "From":
+        "Başlangıç",
+    "To":
+        "Bitiş",
+    "All accounts":
+        "Tüm hesaplar",
+    "All categories":
+        "Tüm kategoriler",
+    "Contains":
+        "İçeren",
+    "Min ₺":
+        "En az ₺",
+    "Max ₺":
+        "En çok ₺",
+    "Export these to CSV":
+        "Bunları CSV'ye aktar",
+    "No transactions match these filters.":
+        "Bu filtrelere uyan işlem yok.",
+    "All":
+        "Tümü",
+    "{0} transactions":
+        "{0} işlem",
+    " (the newest {0} are shown)":
+        " (en yeni {0} tanesi gösteriliyor)",
+    "in {0} ₺":
+        "giren {0} ₺",
+    "out {0} ₺":
+        "çıkan {0} ₺",
+    "The transactions could not be loaded.":
+        "İşlemler yüklenemedi.",
 }
