@@ -189,6 +189,9 @@ def _summary(conn, prefs, now) -> None:
         f" AND {real_flow_sql()}",
         (start.isoformat(), end.isoformat()),
     ).fetchall()
+    if not rows:
+        # A quiet period needs no summary.
+        return
     income = expense = 0.0
     for row in rows:
         try:

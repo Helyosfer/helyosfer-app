@@ -95,10 +95,21 @@ class NotificationEngineTest(AccountFixtureMixin, unittest.TestCase):
         preferences.apply(preferences.Preferences(reminders=False, notify_summary="weekly"))
         monday = datetime.datetime(2026, 12, 7, 9, 0)
         sunday = datetime.datetime(2026, 12, 6, 9, 0)
+        from services.transaction_service import TransactionService
+
+        TransactionService.add_transaction(
+            self.bank, 400, "expense", "Süpermarket", "Market",
+            transaction_date="2026-12-03 10:00:00", detect_subscription=False)
         self._run(sunday)
         self.assertEqual([n for n in self._run(sunday) if n["kind"] == "summary"], [])
         self.assertEqual(len([n for n in self._run(monday) if n["kind"] == "summary"]), 1)
         self.assertEqual(len([n for n in self._run(monday) if n["kind"] == "summary"]), 1)
+
+    def test_a_quiet_week_has_no_summary(self):
+        preferences.apply(preferences.Preferences(reminders=False, notify_summary="weekly"))
+        self._run(datetime.datetime(2026, 12, 6, 9, 0))
+        found = self._run(datetime.datetime(2026, 12, 7, 9, 0))
+        self.assertEqual([n for n in found if n["kind"] == "summary"], [])
 
     def test_turned_off_means_nothing(self):
         preferences.apply(preferences.Preferences(notify=False))

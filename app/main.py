@@ -206,7 +206,7 @@ def build(app: QGuiApplication):
         auth = dashboard = accounts = transactions = debts = recurring = None
         settings = assets = savings = loan = budget = calendar = None
         insights = scenario = history = calc = search = categories = None
-        preferences = tx_list = None
+        preferences = tx_list = notices = None
     else:
         from app.preferences import PreferencesController
 
@@ -237,6 +237,11 @@ def build(app: QGuiApplication):
         from app.transactions import TransactionListController
 
         tx_list = TransactionListController(tasks, app)
+        from app.notify import NotificationController
+        from services import auth_service as auth_screens
+
+        notices = NotificationController(
+            tasks, lambda: controller.screen == auth_screens.HOME, app)
 
         # A write anywhere refreshes every view that shows money.
         views = (dashboard, accounts, debts, recurring, assets, savings, budget,
@@ -246,6 +251,8 @@ def build(app: QGuiApplication):
             for view in views:
                 if view is not writer:
                     writer.dataChanged.connect(view.refresh)
+            # Anything written may be worth a notification.
+            writer.dataChanged.connect(notices.soon)
 
         def refresh_all(_changed=None):
             for view in views:
@@ -256,7 +263,8 @@ def build(app: QGuiApplication):
 
             tasks.submit(
                 "due-items", lambda _cancel: process_due_items(),
-                on_success=lambda changed: refresh_all() if changed else None,
+                on_success=lambda changed: (refresh_all(), notices.soon())
+                if changed else notices.soon(),
                 on_error=lambda error: get_logger().exception(
                     "Vadesi gelen kayıtlar işlenemedi.",
                     exc_info=(type(error), error, error.__traceback__),
@@ -265,6 +273,8 @@ def build(app: QGuiApplication):
 
         auth.signedIn.connect(refresh_all)
         auth.signedIn.connect(settle_due_items)
+        auth.signedIn.connect(notices.soon)
+        controller.dayChanged.connect(notices.soon)
 
         # Left open over midnight, the day's dues are settled when it comes.
         # Locked, they wait for the sign-in, which settles them anyway.
@@ -346,6 +356,7 @@ def build(app: QGuiApplication):
     context.setContextProperty("scenario", scenario)
     context.setContextProperty("history", history)
     context.setContextProperty("txList", tx_list)
+    context.setContextProperty("notices", notices)
 
     engine.load(QUrl.fromLocalFile(os.path.join(QML_DIR, "Main.qml")))
     if not engine.rootObjects():
@@ -361,6 +372,7 @@ def build(app: QGuiApplication):
         controller.idle_lock = IdleLock(
             app, lambda: controller.screen == screens.HOME, auth.logout, parent=app)
         controller.idle_lock.watch_window(engine.rootObjects()[0])
+        notices.attach_tray(app, engine.rootObjects()[0], auth.logout)
         auth.start()
     return engine
 
@@ -369,8 +381,17 @@ def run() -> int:
     _acquire_instance_lock()
     os.chdir(resource_dir())
     QQuickStyle.setStyle("Basic")
-    app = QGuiApplication(sys.argv)
+    # The widgets application: the tray icon and Windows notifications need it.
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication(sys.argv)
+    # Closing the window is decided in Main.qml (quit, or hide to the tray).
+    app.setQuitOnLastWindowClosed(False)
     app.setApplicationName("Helyosfer")
     app.setWindowIcon(QIcon(os.path.join(resource_dir(), "assets", "icon.png")))
     engine = build(app)  # noqa: F841 -- keeps the engine alive for the event loop
+    notices = engine.rootContext().contextProperty("notices")
+    if "--minimized" in sys.argv and notices is not None and notices.trayAvailable:
+        # Started with Windows: wait in the tray until asked for.
+        engine.rootObjects()[0].hide()
     return app.exec()

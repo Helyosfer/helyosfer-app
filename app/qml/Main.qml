@@ -13,6 +13,17 @@ ApplicationWindow {
     title: "Helyosfer"
     color: Theme.page
 
+    // With "keep running in the tray", closing the window only hides it:
+    // notifications go on, and the tray icon brings it back.
+    onClosing: function (close) {
+        if (prefs && prefs.closeToTray && notices && notices.trayAvailable) {
+            close.accepted = false
+            window.hide()
+        } else {
+            Qt.quit()
+        }
+    }
+
     // Where the main screen was, so that it comes back there when it is rebuilt.
     property string resumeSection: "overview"
 
