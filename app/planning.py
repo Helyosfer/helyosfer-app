@@ -7,7 +7,7 @@ import datetime
 from PySide6.QtCore import Property, Signal, Slot
 
 from app.accounts import FormError, read_amount
-from app.controllers import format_amount, short_date
+from app.controllers import format_amount, mark_fresh, short_date
 from app.language import percent, say, tr
 from app.payments import _Listing, read_day
 from services.background_task_manager import BackgroundTaskManager
@@ -88,6 +88,13 @@ class SavingsController(_Listing):
                 "hasMoney": current > 0,
                 **self._auto(plans.get(goal["goal_uid"]), account_names, done),
             })
+        # A goal that has just reached its target, by hand or by an
+        # automatic contribution, is celebrated once.
+        before = {goal["id"]: goal["done"] for goal in self._goals}
+        for view in views:
+            if before.get(view["id"]) is False and view["done"]:
+                self.celebrated.emit("goal", view["name"])
+        self._goal_ids = mark_fresh(views, getattr(self, "_goal_ids", None))
         self._goals = views
         self._saved = f"{format_amount(saved)} ₺"
         self._target = f"{format_amount(target)} ₺"

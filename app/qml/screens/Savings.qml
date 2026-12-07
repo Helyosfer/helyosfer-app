@@ -62,6 +62,18 @@ Flickable {
                     responsive: true
                     width: page.width >= 900 ? (page.width - Theme.gap) / 2 : page.width
 
+                    // On the card itself, not among its contents: the card
+                    // measures its contents for its height.
+                    Arrival {
+                        parent: card
+                        host: card
+                        fresh: card.modelData.fresh
+                        key: "goal:" + card.modelData.id
+                        slide: false
+                        frame: true
+                        spread: 0
+                    }
+
                     Column {
                         width: parent.width
                         spacing: 12
@@ -97,6 +109,7 @@ Flickable {
                                 id: figure
                                 value: card.modelData.savedText
                                 place: "goal:" + card.modelData.id
+                                rise: card.modelData.fresh
                                 color: Theme.text
                                 font.family: Theme.displayFont
                                 font.pixelSize: Theme.size(28)
@@ -111,19 +124,11 @@ Flickable {
                             }
                         }
 
-                        Rectangle {
+                        Meter {
                             width: parent.width
-                            height: 6
-                            radius: 3
-                            color: Theme.lineSoft
-                            Rectangle {
-                                width: parent.width * card.modelData.progress
-                                Behavior on width { NumberAnimation { duration: Theme.slow; easing.type: Easing.OutCubic } }
-                                height: parent.height
-                                radius: 3
-                                color: card.modelData.done ? Theme.up : Theme.accent
-                                Behavior on color { ColorAnimation { duration: Theme.slow } }
-                            }
+                            value: card.modelData.progress
+                            place: "goal:" + card.modelData.id
+                            fill: card.modelData.done ? Theme.up : Theme.accent
                         }
 
                         Text {

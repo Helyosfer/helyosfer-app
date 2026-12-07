@@ -607,6 +607,17 @@ Flickable {
                         visible: rowArea.containsMouse
                     }
                     Rectangle { width: parent.width; height: 1; color: Theme.lineSoft }
+                    // A transaction just added slides in with a glow.
+                    Arrival {
+                        fresh: row.modelData.fresh === true
+                        key: "tx:" + row.modelData.id
+                        fade: false
+                        anchors.leftMargin: -8
+                        anchors.rightMargin: -8
+                        anchors.topMargin: 2
+                        anchors.bottomMargin: 2
+                        radius: 6
+                    }
                     MouseArea {
                         id: rowArea
                         anchors.fill: parent

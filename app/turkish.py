@@ -1298,4 +1298,14 @@ TEXT = {
         "Her pazartesi",
     "Enter the amount as a number, for example 5.000.":
         "Tutarı sayı olarak girin; örneğin 5.000.",
+
+    # -- celebrations ------------------------------------------------------
+    "Debt paid off":
+        "Borç kapandı",
+    "Goal reached":
+        "Hedefe ulaşıldı",
+    "Every installment is paid. Well done.":
+        "Bütün taksitler ödendi. Tebrikler.",
+    "The whole amount is saved. Well done.":
+        "Tutarın tamamı biriktirildi. Tebrikler.",
 }

@@ -76,6 +76,15 @@ Flickable {
 
                         Rectangle { width: parent.width; height: 1; color: Theme.lineSoft }
 
+                        // A debt just added slides in and glows; its figure
+                        // counts up and its bar fills.
+                        Arrival {
+                            fresh: row.modelData.fresh
+                            key: "debt:" + row.modelData.id
+                            anchors.topMargin: 4
+                            anchors.bottomMargin: 4
+                        }
+
                         Column {
                             anchors.left: parent.left
                             anchors.right: actions.left
@@ -96,29 +105,23 @@ Flickable {
                                     elide: Text.ElideRight
                                     width: parent.width - owed.width - 16
                                 }
-                                Text {
+                                Counting {
                                     id: owed
                                     anchors.right: parent.right
                                     anchors.baseline: nameLabel.baseline
-                                    text: row.modelData.remainingText
+                                    value: row.modelData.remainingText
+                                    place: "debt:" + row.modelData.id
+                                    rise: row.modelData.fresh
                                     color: Theme.text
                                     font.family: Theme.dataFont
                                     font.pixelSize: Theme.size(14)
                                 }
                             }
 
-                            Rectangle {
+                            Meter {
                                 width: parent.width
-                                height: 6
-                                radius: 3
-                                color: Theme.lineSoft
-                                Rectangle {
-                                    width: parent.width * row.modelData.progress
-                                    Behavior on width { NumberAnimation { duration: Theme.slow; easing.type: Easing.OutCubic } }
-                                    height: parent.height
-                                    radius: 3
-                                    color: Theme.accent
-                                }
+                                value: row.modelData.progress
+                                place: "debt:" + row.modelData.id
                             }
 
                             Text {

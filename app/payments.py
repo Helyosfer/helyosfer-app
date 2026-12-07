@@ -7,8 +7,8 @@ import sqlite3
 
 from PySide6.QtCore import Property, Signal, Slot
 
-from app.accounts import FormError, _Mutating, read_amount
-from app.controllers import display_title, format_amount, short_date
+from app.accounts import FormError, Moment, _Mutating, read_amount
+from app.controllers import display_title, format_amount, mark_fresh, short_date
 from services.background_task_manager import BackgroundTaskManager
 from app.language import later, say, tr
 from utils.errors import HelyosferError
@@ -53,6 +53,19 @@ def due_phrase(iso_date: str, today: datetime.date | None = None) -> tuple[str, 
     else:
         when = say("in {0} days", delta)
     return f"{short_date(iso_date)}  ·  {when}", delta < 0
+
+
+def _cleared(debt_id: int):
+    """A Moment if that payment closed the debt, else None."""
+    from database.db import SECRET_KEY, managed_connection
+    from utils.crypto import decrypt
+
+    with managed_connection() as conn:
+        row = conn.execute("SELECT debt_name, is_active FROM active_debts WHERE id = ?",
+                           (debt_id,)).fetchone()
+    if row is None or row["is_active"]:
+        return None
+    return Moment("debt", display_title(decrypt(row["debt_name"], SECRET_KEY)))
 
 
 class _Listing(_Mutating):
@@ -156,6 +169,7 @@ class DebtsController(_Listing):
                 "autoPayDay": debt["auto_pay_day"],
                 "autoPayAccount": names.get(debt.get("pay_from"), "") if debt["is_auto_pay"] else "",
             })
+        self._debt_ids = mark_fresh(views, getattr(self, "_debt_ids", None))
         self._debts = views
         self._total = f"{format_amount(total)} ₺"
         self._monthly = f"{format_amount(monthly)} ₺"
@@ -201,6 +215,7 @@ class DebtsController(_Listing):
             if installments < 0:
                 raise FormError(say("Enter how many installments to pay."))
             DebtPaymentService.pay_manual(debt_id, account_id, installments or None)
+            return _cleared(debt_id)
 
         self._mutate(work)
 

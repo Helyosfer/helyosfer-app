@@ -124,6 +124,15 @@ _RECORD_NOTES = {
 }
 
 
+class Moment:
+    """What a write returns when it finished something worth celebrating."""
+
+    __slots__ = ("kind", "name")
+
+    def __init__(self, kind: str, name: str):
+        self.kind, self.name = kind, name
+
+
 class _Mutating(QObject):
     """Shared plumbing: run a write off the interface thread, report the outcome."""
 
@@ -131,6 +140,9 @@ class _Mutating(QObject):
     busyChanged = Signal()
     saved = Signal()
     dataChanged = Signal()
+    # A moment worth more than "Done": (kind, name), e.g. ("debt", "Car loan")
+    # when a debt is paid off. The interface celebrates it.
+    celebrated = Signal(str, str)
 
     def __init__(self, tasks: BackgroundTaskManager, parent=None):
         super().__init__(parent)
@@ -165,10 +177,12 @@ class _Mutating(QObject):
             return
         self._set_busy(True)
 
-        def succeeded(_result):
+        def succeeded(result):
             self._set_busy(False)
             self._set_message("")
-            if announce:
+            if isinstance(result, Moment):
+                self.celebrated.emit(result.kind, result.name)
+            elif announce:
                 self.saved.emit()
             self.dataChanged.emit()
 

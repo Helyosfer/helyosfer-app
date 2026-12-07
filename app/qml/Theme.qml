@@ -57,6 +57,19 @@ QtObject {
     // to find that value somewhere that outlives it.
     property var figures: ({})
 
+    // Arrivals already played. A row that is new to a list is brought in
+    // once; when the screen is opened again later it is simply there.
+    property var played: ({})
+    function once(key) {
+        if (played[key] === true) return false
+        played[key] = true
+        return true
+    }
+
+    // Colours for a celebration: the theme's own, and a warm gold.
+    readonly property color gold: dark ? "#f2c45c" : "#c38a12"
+    readonly property var festive: [accent, up, gold, warn, dark ? "#7cc4f2" : "#2a7fb8"]
+
     function direction(value) {
         return value > 0 ? up : value < 0 ? down : muted
     }
