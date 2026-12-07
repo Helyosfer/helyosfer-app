@@ -906,4 +906,30 @@ TEXT = {
         "{0} dakika sonra",
     "Enter the grams of gold as a number, for example 1,604.":
         "Gram altın miktarını sayı olarak girin; örneğin 1,604.",
+
+    # -- shortcuts ---------------------------------------------------------
+    "Keyboard shortcuts":
+        "Klavye kısayolları",
+    "Go to a section":
+        "Bir bölüme git",
+    "Add a transaction":
+        "İşlem ekle",
+    "Search":
+        "Ara",
+    "Save the open form":
+        "Açık formu kaydet",
+    "Close a form without saving":
+        "Formu kaydetmeden kapat",
+    "Show this list":
+        "Bu listeyi göster",
+
+    # -- password fields ---------------------------------------------------
+    "Hide password":
+        "Şifreyi gizle",
+    "Show password":
+        "Şifreyi göster",
+    "Hide":
+        "Gizle",
+    "Caps Lock is on":
+        "Caps Lock açık",
 }

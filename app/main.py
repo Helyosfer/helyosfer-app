@@ -281,6 +281,13 @@ def build(app: QGuiApplication):
     if failure:
         controller.fail(*failure)
     else:
+        from app.idle import IdleLock
+        from services import auth_service as screens
+
+        # Kept on the controller so it lives as long as the application.
+        controller.idle_lock = IdleLock(
+            app, lambda: controller.screen == screens.HOME, auth.logout, parent=app)
+        controller.idle_lock.watch_window(engine.rootObjects()[0])
         auth.start()
     return engine
 

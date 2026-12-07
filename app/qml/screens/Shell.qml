@@ -16,6 +16,7 @@ Rectangle {
         || autoPayDay.visible || reschedule.visible || changeAmount.visible
         || addAsset.visible || sellAsset.visible || addGoal.visible || moveSavings.visible
         || addPlanItem.visible || autoSaving.visible || removePlanItem.visible
+        || shortcutSheet.visible
     color: Theme.page
 
     property string pendingTool: ""
@@ -342,6 +343,91 @@ Rectangle {
         sequence: "Ctrl+N"
         enabled: !root.dialogOpen
         onActivated: addTransaction.openFor(-1)
+    }
+
+    // Ctrl+1 to Ctrl+5 go to the sections in the order of the rail.
+    Repeater {
+        model: root.sections
+        Item {
+            required property var modelData
+            required property int index
+            Shortcut {
+                sequence: "Ctrl+" + (index + 1)
+                enabled: !root.dialogOpen
+                onActivated: root.open(modelData.key)
+            }
+        }
+    }
+    Shortcut {
+        sequence: "Ctrl+L"
+        onActivated: auth.logout()
+    }
+    Shortcut {
+        // Search is on the overview: go there and put the cursor in it.
+        sequences: ["Ctrl+F", StandardKey.Find]
+        enabled: !root.dialogOpen
+        onActivated: {
+            root.section = "overview"
+            focusSearch.restart()
+        }
+    }
+    Timer {
+        id: focusSearch
+        interval: 50
+        onTriggered: {
+            var box = root.findSearchBox(sectionLoader.item)
+            if (box) box.input.forceActiveFocus()
+        }
+    }
+    function findSearchBox(item) {
+        if (!item) return null
+        if (item.objectName === "searchBox") return item
+        for (var i = 0; i < item.children.length; i++) {
+            var found = findSearchBox(item.children[i])
+            if (found) return found
+        }
+        return null
+    }
+    Shortcut {
+        sequences: ["F1", "Ctrl+/"]
+        onActivated: shortcutSheet.open()
+    }
+
+    Sheet {
+        id: shortcutSheet
+        objectName: "shortcutSheet"
+        title: qsTr("Keyboard shortcuts")
+        Repeater {
+            model: [
+                { keys: "Ctrl+1 … Ctrl+5", what: qsTr("Go to a section") },
+                { keys: "Ctrl+N", what: qsTr("Add a transaction") },
+                { keys: "Ctrl+F / Ctrl+K", what: qsTr("Search") },
+                { keys: "Ctrl+L", what: qsTr("Lock") },
+                { keys: "Enter", what: qsTr("Save the open form") },
+                { keys: "Esc", what: qsTr("Close a form without saving") },
+                { keys: "F1 / Ctrl+/", what: qsTr("Show this list") }
+            ]
+            Row {
+                required property var modelData
+                spacing: 16
+                Text {
+                    width: 150
+                    text: modelData.keys
+                    color: Theme.text
+                    font.family: Theme.dataFont
+                    font.pixelSize: Theme.size(13)
+                }
+                Text {
+                    text: modelData.what
+                    color: Theme.muted
+                    font.family: Theme.uiFont
+                    font.pixelSize: Theme.size(13)
+                }
+            }
+        }
+        footer: [
+            PrimaryButton { text: qsTr("Close"); onClicked: shortcutSheet.close() }
+        ]
     }
 
     Component {
