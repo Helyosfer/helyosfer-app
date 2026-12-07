@@ -473,7 +473,7 @@ def _signed_amount(raw, *, own_format):
 
 
 def parse_transactions_csv(path, *, positive_is_expense=False,
-                           categories=None):
+                           categories=None, rules=None):
     """Extracts the importable transaction rows from a CSV.
 
     `positive_is_expense`: for a card statement, which lists purchases as
@@ -582,6 +582,10 @@ def parse_transactions_csv(path, *, positive_is_expense=False,
                 and category not in available):
             # A bank's own category name that this profile does not have.
             category = ""
+        if not category and rules is not None:
+            ruled = rules(description, tx_type)
+            if ruled and (available is None or ruled in available):
+                category = ruled
         if not category:
             category = _guess_bank_category(description, tx_type, available)
 
@@ -602,6 +606,12 @@ def _is_credit_card(account_id):
             "SELECT type FROM accounts WHERE id = ?", (account_id,)
         ).fetchone()
     return bool(row) and row[0] == "credit_card"
+
+
+def _user_rules():
+    from services.queries import match_rule
+
+    return match_rule
 
 
 def _known_categories():
@@ -636,6 +646,7 @@ def import_transactions_from_csv(path, account_id=DEFAULT_ACCOUNT_ID,
             else positive_is_expense
         ),
         categories=_known_categories(),
+        rules=_user_rules(),
     )
     present = _existing_transaction_keys(account_id) if records else Counter()
     net_delta = 0.0

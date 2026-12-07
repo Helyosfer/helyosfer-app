@@ -200,11 +200,45 @@ class CategoriesController(_Listing):
     def items(self):
         return self._items
 
+    @Property("QVariantList", notify=changed)
+    def rules(self):
+        """The user's keyword rules: [{id, keyword, category, kind}]."""
+        return getattr(self, "_rules", [])
+
+    @Property("QVariantList", constant=True)
+    def colors(self):
+        from services.queries import CATEGORY_COLORS
+
+        return list(CATEGORY_COLORS)
+
+    @Slot(str, str)
+    def setColor(self, key, color):
+        from services.queries import set_category_color
+
+        self._mutate(lambda: set_category_color(key, color), announce=False)
+
+    @Slot(str, str)
+    def addRule(self, keyword, category):
+        from services.queries import add_rule
+
+        def work():
+            if not category:
+                raise FormError(say("Choose a category."))
+            add_rule(keyword, category)
+
+        self._mutate(work)
+
+    @Slot(int)
+    def removeRule(self, rule_id):
+        from services.queries import delete_rule
+
+        self._mutate(lambda: delete_rule(rule_id), announce=False)
+
     @staticmethod
     def _fetch():
-        from services.queries import list_categories
+        from services.queries import list_categories, list_rules
 
-        return list_categories()
+        return {"categories": list_categories(), "rules": list_rules()}
 
     def _show(self, rows) -> None:
         self._items = sorted(
@@ -219,13 +253,19 @@ class CategoriesController(_Listing):
                     "custom": row["custom"],
                     "editable": not row["protected"],
                     "inUse": row["in_use"],
+                    "color": row.get("color", ""),
                 }
-                for row in rows
+                for row in rows["categories"]
             ),
             # The user's own categories lead; they would otherwise be lost
             # among fifty.
             key=lambda item: (not item["custom"], item["name"].casefold()),
         )
+        self._rules = [
+            {"id": rule["id"], "keyword": rule["keyword"],
+             "category": tr(rule["category"]), "kind": rule["type"]}
+            for rule in rows["rules"]
+        ]
 
     def _refuse_a_name_on_screen(self, name, but=None) -> None:
         """Refuses a name another category is already shown under.

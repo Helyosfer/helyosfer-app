@@ -256,3 +256,48 @@ class CategoryServiceTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CategoryRulesTest(unittest.TestCase):
+    def setUp(self):
+        import os
+        import tempfile
+        from unittest import mock
+
+        self._tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(self._tmp.cleanup)
+        patch = mock.patch("database.db.DB_NAME",
+                           os.path.join(self._tmp.name, "finance.db"))
+        patch.start()
+        self.addCleanup(patch.stop)
+        from database.init_db import initialize_database
+
+        initialize_database()
+
+    def test_a_rule_files_matching_text_and_the_longest_wins(self):
+        from services.queries import add_rule, match_rule
+
+        add_rule("Migros", "Süpermarket")
+        add_rule("migros jet", "Dışarıda Yemek")
+        self.assertEqual(match_rule("MIGROS KADIKOY", "expense"), "Süpermarket")
+        self.assertEqual(match_rule("Migros Jet 123", "expense"), "Dışarıda Yemek")
+        self.assertEqual(match_rule("migrosx", "expense"), "")
+        self.assertEqual(match_rule("migros", "income"), "")
+
+    def test_a_rule_follows_its_category_when_renamed(self):
+        from services.queries import (
+            add_category, add_rule, list_rules, rename_category,
+        )
+
+        add_category("Kahvecim", "expense")
+        add_rule("espresso", "Kahvecim")
+        rename_category("Kahvecim", "Kahve")
+        self.assertEqual(list_rules()[0]["category"], "Kahve")
+
+    def test_a_color_is_kept(self):
+        from services.queries import category_colors, set_category_color
+
+        set_category_color("Süpermarket", "#1d7f4e")
+        self.assertEqual(category_colors()["Süpermarket"], "#1d7f4e")
+        with self.assertRaises(ValueError):
+            set_category_color("Süpermarket", "red; drop")

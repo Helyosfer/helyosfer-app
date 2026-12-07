@@ -43,6 +43,11 @@ _CATEGORY_COLUMNS = (
     ("transactions", "category"),
     ("monthly_budget_plan", "category_name"),
     ("recurring_payments", "category"),
+    ("category_rules", "category"),
+)
+CATEGORY_COLORS = (
+    "", "#5646d4", "#1d7f4e", "#b8443a", "#ad4f1c", "#0e7490", "#a21caf",
+    "#4d7c0f", "#b45309", "#475569",
 )
 
 
@@ -50,7 +55,8 @@ def list_categories():
     """Every category as {category, type, importance, custom, in_use}, in stored order."""
     with managed_connection() as conn:
         rows = conn.execute(
-            "SELECT name, type, IFNULL(importance, 'extra'), custom FROM categories ORDER BY id"
+            "SELECT name, type, IFNULL(importance, 'extra'), custom,"
+            " IFNULL(color, '') FROM categories ORDER BY id"
         ).fetchall()
         used: set[str] = set()
         for table, column in _CATEGORY_COLUMNS:
@@ -62,7 +68,8 @@ def list_categories():
     protected = protected_categories()
     return [
         {"category": row[0], "type": row[1], "importance": row[2], "custom": bool(row[3]),
-         "in_use": row[0] in used, "protected": row[0] in protected}
+         "in_use": row[0] in used, "protected": row[0] in protected,
+         "color": row[4]}
         for row in rows
     ]
 
@@ -223,6 +230,104 @@ def set_category_importance(name, essential):
 
         mark_financial_data_changed()
     return changed
+
+
+def set_category_color(name, color):
+    if color not in CATEGORY_COLORS:
+        raise ValueError("Renk geçersiz.")
+    with managed_connection() as conn:
+        cursor = conn.execute(
+            "UPDATE categories SET color = ? WHERE name = ?", (color, name))
+        conn.commit()
+        return cursor.rowcount > 0
+
+
+def category_colors() -> dict:
+    """{category name: color} for the categories that have one."""
+    with managed_connection() as conn:
+        rows = conn.execute(
+            "SELECT name, color FROM categories WHERE IFNULL(color, '') != ''"
+        ).fetchall()
+    return {row[0]: row[1] for row in rows}
+
+
+# -- the user's keyword rules ----------------------------------------------------
+MAX_RULE_KEYWORD_LENGTH = 40
+
+
+def _ensure_rules_table(conn):
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS category_rules (id INTEGER PRIMARY KEY"
+        " AUTOINCREMENT, keyword TEXT NOT NULL, category TEXT NOT NULL,"
+        " type TEXT NOT NULL)"
+    )
+
+
+def list_rules():
+    """[{id, keyword, category, type}] in the order they were added."""
+    with managed_connection() as conn:
+        _ensure_rules_table(conn)
+        rows = conn.execute(
+            "SELECT id, keyword, category, type FROM category_rules ORDER BY id"
+        ).fetchall()
+    return [{"id": r[0], "keyword": r[1], "category": r[2], "type": r[3]}
+            for r in rows]
+
+
+def add_rule(keyword, category):
+    """"migros" -> Groceries. The rule's direction is its category's."""
+    from services.search_service import normalize
+
+    keyword = " ".join(normalize(keyword).split())
+    if not keyword:
+        raise ValueError("Anahtar kelime boş olamaz.")
+    if len(keyword) > MAX_RULE_KEYWORD_LENGTH:
+        raise ValueError("Anahtar kelime çok uzun.")
+    with managed_connection() as conn:
+        found = conn.execute(
+            "SELECT type FROM categories WHERE name = ?", (category,)
+        ).fetchone()
+        if found is None:
+            raise ValueError("Kategori bulunamadı.")
+        conn.execute("DELETE FROM category_rules WHERE keyword = ? AND type = ?",
+                     (keyword, found[0]))
+        conn.execute(
+            "INSERT INTO category_rules(keyword, category, type) VALUES (?,?,?)",
+            (keyword, category, found[0]),
+        )
+        conn.commit()
+    return keyword
+
+
+def delete_rule(rule_id):
+    with managed_connection() as conn:
+        conn.execute("DELETE FROM category_rules WHERE id = ?", (int(rule_id),))
+        conn.commit()
+
+
+def match_rule(text, kind):
+    """The category a user rule gives `text` for `kind`, or ''.
+
+    Rules match whole words (multi-word keywords as a phrase); the longest
+    keyword wins, so "migros jet" beats "migros".
+    """
+    import re
+
+    from services.search_service import normalize
+
+    words = re.findall(r"[a-z0-9]+", normalize(text or ""))
+    if not words:
+        return ""
+    line = f" {' '.join(words)} "
+    best = ""
+    best_length = 0
+    for rule in list_rules():
+        if rule["type"] != kind:
+            continue
+        keyword = " ".join(re.findall(r"[a-z0-9]+", rule["keyword"]))
+        if keyword and f" {keyword} " in line and len(keyword) > best_length:
+            best, best_length = rule["category"], len(keyword)
+    return best
 
 
 class DashboardService:
