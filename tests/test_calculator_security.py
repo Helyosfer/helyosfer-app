@@ -34,3 +34,16 @@ class CalculatorExpressionSecurityTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HugeNumbersDoNotFreezeTest(unittest.TestCase):
+    def test_a_tower_of_powers_is_refused_at_once(self):
+        import time
+
+        from utils.calculator import evaluate_calculator_expression
+
+        started = time.monotonic()
+        for expression in ("(((9**99)**99)**99)**9", "((9**99)**99)**99"):
+            with self.assertRaises(ValueError):
+                evaluate_calculator_expression(expression)
+        self.assertLess(time.monotonic() - started, 1.0)

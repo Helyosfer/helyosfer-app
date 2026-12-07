@@ -45,9 +45,8 @@ def to_api_ticker(symbol: str, asset_type: str | None = None) -> str:
 def gold_multiplier(symbol: str) -> float | None:
     """Gram-gold multiplier for the internal physical-gold symbol."""
 
-    return {
-        "GOLD-ONS": 31.1034768,
-        "GOLD-CEYREK": 1.75,
-        "GOLD-YARIM": 3.5,
-        "GOLD-TAM": 7.0,
-    }.get((symbol or "").strip().upper())
+    # One table for the whole application: the portfolio's, which the user
+    # can adjust in Settings.
+    from services.asset_service import GOLD_TYPE_MULTIPLIERS
+
+    return GOLD_TYPE_MULTIPLIERS.get((symbol or "").strip().upper())

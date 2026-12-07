@@ -309,12 +309,18 @@ _usdtry_cache: _RateCache = {"rate": None, "time": 0.0}
 _USDTRY_CACHE_TTL = 300
 
 
-GOLD_TYPE_MULTIPLIERS = {
+# Grams of pure gold in each coin. The coins are 22 carat (916/1000):
+# a quarter coin (ceyrek) weighs 1.75 g but holds about 1.604 g of fine gold, and the base
+# price is per gram of 24 carat. Multiplying by the gross weight overvalued
+# every coin by about nine per cent. The user can set their own figures in
+# Settings, as the jeweller's price differs a little from the gold content.
+DEFAULT_GOLD_TYPE_MULTIPLIERS = {
     "GOLD-ONS": GRAMS_PER_TROY_OUNCE,
-    "GOLD-CEYREK": 1.75,
-    "GOLD-YARIM": 3.5,
-    "GOLD-TAM": 7.0,
+    "GOLD-CEYREK": 1.604,
+    "GOLD-YARIM": 3.208,
+    "GOLD-TAM": 6.416,
 }
+GOLD_TYPE_MULTIPLIERS = dict(DEFAULT_GOLD_TYPE_MULTIPLIERS)
 
 _gold_gram_cache: _PriceCache = {"price": None, "time": 0.0}
 _GOLD_GRAM_CACHE_TTL = 300
@@ -344,7 +350,8 @@ def _fetch_usdtry_rate() -> float | None:
     return _usdtry_cache["rate"]
 
 
-def _normalize_to_try(raw_price: float, asset_type: str) -> float | None:
+def _normalize_to_try(raw_price: float, asset_type: str,
+                      symbol: str | None = None) -> float | None:
     """Converts a raw price arriving from yfinance in USD into lira.
 
     For 'Altın' it also applies an ounce-to-gram conversion (the yfinance gold
@@ -353,6 +360,13 @@ def _normalize_to_try(raw_price: float, asset_type: str) -> float | None:
     already arrive in lira and are left untouched. Returns None if the rate
     cannot be fetched (the caller treats that as "price unavailable").
     """
+    if asset_type != "Altın" and symbol:
+        # A pair quoted in lira or euros is not converted as if in dollars
+        # (USDT-TRY used to be multiplied by the dollar rate once more).
+        quote = crypto_quote_currency(symbol)
+        if quote != "USD":
+            rate = _lira_per(quote)
+            return None if rate is None else raw_price * rate
     usdtry = _fetch_usdtry_rate()
     if usdtry is None:
         return None
@@ -384,10 +398,39 @@ def _quote_in_its_currency(symbol: str):
     if math.isnan(price) or math.isinf(price) or price <= 0:
         return None
     try:
-        currency = str(ticker.fast_info["currency"] or "USD").upper()
+        reported = str(ticker.fast_info["currency"] or "USD")
     except (KeyError, TypeError, AttributeError):
-        currency = "USD"
-    return price, currency
+        reported = "USD"
+    currency, divisor = major_currency(reported)
+    return price / divisor, currency
+
+
+# Exchanges that quote in the minor unit of their currency. Yahoo writes
+# London prices in pence as "GBp"; upper-casing that to "GBP" valued a 250p
+# share at 250 pounds, a hundred times too much.
+_MINOR_UNITS = {
+    "GBp": ("GBP", 100.0), "GBX": ("GBP", 100.0), "GBx": ("GBP", 100.0),
+    "ZAc": ("ZAR", 100.0), "ZAC": ("ZAR", 100.0),
+    "ILA": ("ILS", 100.0), "ILa": ("ILS", 100.0),
+}
+
+
+def major_currency(reported: str) -> tuple[str, float]:
+    """(ISO currency, what to divide the quote by) for a reported currency."""
+    if reported in _MINOR_UNITS:
+        return _MINOR_UNITS[reported]
+    return reported.upper(), 1.0
+
+
+_USD_LIKE = frozenset({"USD", "USDT", "USDC", "BUSD", "DAI"})
+
+
+def crypto_quote_currency(symbol: str) -> str:
+    """The currency a crypto pair such as BTC-EUR or USDT-TRY is quoted in."""
+    head, sep, tail = (symbol or "").strip().upper().rpartition("-")
+    if not sep or not tail:
+        return "USD"
+    return "USD" if tail in _USD_LIKE else tail
 
 
 def _lira_per(currency: str) -> float | None:
@@ -522,7 +565,9 @@ def fetch_current_price(asset_code: str, asset_type: str) -> float | None:
                 price = float(hist["Close"].dropna().iloc[-1])
                 if not math.isnan(price) and not math.isinf(price):
                     if asset_type in ("Altın", "Kripto", "Crypto"):
-                        return _normalize_to_try(price, "Altın" if asset_type == "Altın" else "Kripto")
+                        return _normalize_to_try(
+                            price, "Altın" if asset_type == "Altın" else "Kripto",
+                            ticker_sym)
                     return price
         except Exception as exc:
 
@@ -700,10 +745,102 @@ def _read_cached_portfolio(assets, allow_stale=False):
     return cached
 
 
+def _fill_from_stale(enriched, stale):
+    """Keeps the last good price of a holding whose lookup failed this time.
+
+    A failed lookup used to be stored over the last good price: for five
+    minutes the cache served "no price" as fresh, the old price was gone for
+    good, and holdings were counted at cost (profit quietly back to zero).
+    """
+    previous = {
+        int(entry["id"]): entry for entry in (stale or [])
+        if entry.get("current_price") is not None
+    }
+    filled = []
+    for entry in enriched:
+        if entry.get("current_price") is None and int(entry["id"]) in previous:
+            kept = dict(previous[int(entry["id"])])
+            kept["stale"] = True
+            filled.append(kept)
+        else:
+            filled.append(entry)
+    return filled
+
+
+def cached_portfolio(assets):
+    """The holdings with the last prices fetched for them, without waiting.
+
+    A holding with no stored price is returned without one ("pending"). The
+    portfolio used to read a price table nothing filled, so it always opened
+    without prices until the network answered.
+    """
+    stale = _read_cached_portfolio_entries(assets)
+    out = []
+    for asset in assets:
+        entry = stale.get(int(asset["id"]))
+        if entry is not None:
+            kept = dict(entry)
+            kept["stale"] = True
+            out.append(kept)
+        else:
+            blank = dict(asset)
+            blank.update({
+                "current_price": None, "pnl_amount": None, "pnl_pct": None,
+                "total_value": None, "total_cost": None, "signal": "pending",
+            })
+            out.append(blank)
+    return out
+
+
+def _read_cached_portfolio_entries(assets):
+    """{asset id: cached entry} for holdings whose position is unchanged."""
+    import json
+    from database.db import get_connection
+
+    if not assets:
+        return {}
+    conn = get_connection()
+    try:
+        conn.execute(f"""CREATE TABLE IF NOT EXISTS {_PORTFOLIO_CACHE_TABLE} (
+            asset_id INTEGER PRIMARY KEY, payload TEXT NOT NULL,
+            updated_at INTEGER NOT NULL
+        )""")
+        rows = conn.execute(
+            f"SELECT asset_id, payload FROM {_PORTFOLIO_CACHE_TABLE}"
+        ).fetchall()
+        conn.commit()
+    finally:
+        conn.close()
+    by_id = {int(row["asset_id"]): row["payload"] for row in rows}
+    found = {}
+    for asset in assets:
+        payload = by_id.get(int(asset["id"]))
+        if payload is None:
+            continue
+        try:
+            entry = json.loads(payload)
+        except (TypeError, ValueError):
+            continue
+        if (float(entry.get("quantity", -1)) != float(asset.get("quantity", 0))
+                or float(entry.get("purchase_price", -1))
+                != float(asset.get("purchase_price", 0))):
+            continue
+        if entry.get("current_price") is None:
+            continue
+        found[int(asset["id"])] = entry
+    return found
+
+
 def _store_cached_portfolio(enriched):
     import json
     from database.db import get_connection
 
+    # Only real, freshly fetched prices are kept; a failure or an old price
+    # carried over never replaces what is there.
+    enriched = [
+        item for item in (enriched or [])
+        if item.get("current_price") is not None and not item.get("stale")
+    ]
     if not enriched:
         return
     conn = get_connection()
@@ -821,6 +958,7 @@ def fetch_portfolio_with_prices(assets: list, callback, item_callback=None,
                     enriched = stale or []
                 if enriched:
                     _store_cached_portfolio(enriched)
+                    enriched = _fill_from_stale(enriched, stale)
                 callback(enriched)
 
 
@@ -956,7 +1094,9 @@ def fetch_portfolio_with_prices(assets: list, callback, item_callback=None,
                 raw = raw_prices.get(asset_ticker) if asset_ticker else None
                 if raw is not None:
                     if a_type in ("Altın", "Kripto", "Crypto"):
-                        current_price = _normalize_to_try(raw, "Altın" if a_type == "Altın" else "Kripto")
+                        current_price = _normalize_to_try(
+                            raw, "Altın" if a_type == "Altın" else "Kripto",
+                            asset_ticker)
                     else:
                         current_price = raw
                 elif asset["id"] in foreign:
@@ -967,6 +1107,7 @@ def fetch_portfolio_with_prices(assets: list, callback, item_callback=None,
                 pnl = calculate_pnl(current_price, asset["purchase_price"], asset["quantity"])
                 entry.update(pnl)
                 entry["current_price"] = current_price
+                entry["priced_at"] = int(time.time())
             else:
                 entry["current_price"] = None
                 entry["pnl_amount"]    = None
@@ -1015,7 +1156,7 @@ COINGECKO_IDS = {
     "XRP": "ripple", "ADA": "cardano", "SOL": "solana", "DOGE": "dogecoin",
     "DOT": "polkadot", "TRX": "tron", "AVAX": "avalanche-2",
     "SHIB": "shiba-inu", "LTC": "litecoin", "LINK": "chainlink",
-    "MATIC": "matic-network", "XLM": "stellar", "ATOM": "cosmos",
+    "MATIC": "polygon-ecosystem-token", "POL": "polygon-ecosystem-token", "XLM": "stellar", "ATOM": "cosmos",
     "UNI": "uniswap", "XMR": "monero", "BCH": "bitcoin-cash",
     "FIL": "filecoin", "APT": "aptos", "ARB": "arbitrum", "OP": "optimism",
 }

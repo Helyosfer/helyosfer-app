@@ -34,6 +34,7 @@ PRICE_SOURCE = "Yahoo Finance"
 # A cache may still be useful after its refresh TTL, but after this multiple
 # it must not be presented as a definitive current valuation.
 MAX_STALE_TTL_MULTIPLIER = 6
+MAX_CLOSED_MARKET_AGE = 4 * 24 * 3600
 
 _inflight: set[str] = set()
 _inflight_lock = threading.Lock()
@@ -48,7 +49,6 @@ def get_ttl_minutes(
 ) -> float:
     """Cache lifetime, by asset type and Istanbul market hours."""
 
-    del symbol
     kind = normalize_asset_type(asset_type)
     current = now or _now()
     if current.tzinfo is None:
@@ -61,10 +61,18 @@ def get_ttl_minutes(
     if kind == "STOCK":
         if current.weekday() < 5 and MARKET_OPEN <= current.time() <= MARKET_CLOSE:
             return 5
-        return INFINITE_TTL
+        # Istanbul's closing hours say nothing about a share listed in New
+        # York, which used to be cached forever once Borsa Istanbul closed.
+        return INFINITE_TTL if _is_bist(symbol) else 15
     if kind == "FX_GOLD":
         return 10 if current.weekday() < 5 else INFINITE_TTL
     return 10
+
+
+def _is_bist(symbol: str) -> bool:
+    code = (symbol or "").strip().upper()
+    return code.endswith(".IS") or (bool(code) and "." not in code
+                                     and "-" not in code and "=" not in code)
 
 
 def _parse_updated_at(value) -> datetime:
@@ -220,8 +228,12 @@ def get_price_status(
     age = max(0, int((current - row.updated_at).total_seconds()))
     ttl = get_ttl_minutes(asset_type, key, current)
     if ttl == INFINITE_TTL:
-        # Closed-market values are last-known/delayed, never live.
-        freshness = PriceFreshness.DELAYED
+        # Closed-market values are last-known/delayed, never live -- and a
+        # price older than a long weekend is no longer offered at all.
+        freshness = (
+            PriceFreshness.DELAYED if age <= MAX_CLOSED_MARKET_AGE
+            else PriceFreshness.UNAVAILABLE
+        )
     elif age <= ttl * 60:
         freshness = PriceFreshness.CURRENT
     elif age <= ttl * 60 * MAX_STALE_TTL_MULTIPLIER:

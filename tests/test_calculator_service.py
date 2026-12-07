@@ -11,12 +11,25 @@ from services.loan_service import calculate_loan
 
 
 class DepositInterestTest(unittest.TestCase):
-    def test_interest_is_simple_and_taxed_at_five_percent(self):
-        result = deposit_interest(100000, 45, 32)
+    def test_interest_is_simple_and_taxed_at_the_rate_given(self):
+        result = deposit_interest(100000, 45, 32, withholding_percent=5)
         self.assertEqual(result["gross_interest"], 3945.21)
         self.assertEqual(result["tax"], 197.26)
         self.assertEqual(result["net_interest"], 3747.95)
         self.assertEqual(result["maturity_value"], 103747.95)
+
+    def test_the_default_rate_follows_the_term(self):
+        self.assertEqual(deposit_interest(100000, 45, 32)["withholding_percent"], 17.5)
+        self.assertEqual(deposit_interest(100000, 45, 270)["withholding_percent"], 15.0)
+        self.assertEqual(deposit_interest(100000, 45, 400)["withholding_percent"], 10.0)
+        self.assertEqual(deposit_interest(100000, 45, 32)["tax"], 690.41)
+
+    def test_a_housing_loan_carries_no_kkdf_or_bsmv(self):
+        from services.loan_service import calculate_loan
+
+        housing = calculate_loan(100000, 3, 120, loan_kind="housing")
+        untaxed = calculate_loan(100000, 3, 120, include_taxes=False)
+        self.assertEqual(housing["monthly_payment"], untaxed["monthly_payment"])
 
     def test_invalid_inputs_are_refused(self):
         for arguments in ((0, 45, 32), (1000, 0, 32), (1000, 45, 0), ("x", 45, 32)):

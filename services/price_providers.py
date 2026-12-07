@@ -83,15 +83,19 @@ def _fetch_crypto_usd(tickers):
     )
     response.raise_for_status()
     payload = response.json()
+    if not isinstance(payload, dict):
+        # An error page or a list instead of the expected object.
+        return {}
 
     out = {}
     for ticker, symbol in wanted.items():
         coin_id = ids.get(symbol)
         if not coin_id:
             continue
-
-
-        price = finite_positive_price(payload.get(coin_id, {}).get("usd"))
+        entry = payload.get(coin_id)
+        if not isinstance(entry, dict):
+            continue
+        price = finite_positive_price(entry.get("usd"))
         if price is not None:
             out[ticker] = price
     return out
@@ -116,7 +120,10 @@ def _fetch_fiat_try(tickers):
         timeout=_TIMEOUT,
     )
     response.raise_for_status()
-    rates = response.json().get("rates", {})
+    payload = response.json()
+    rates = payload.get("rates") if isinstance(payload, dict) else None
+    if not isinstance(rates, dict):
+        return {}
 
     out = {}
     for ticker, base in bases.items():

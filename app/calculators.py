@@ -304,20 +304,38 @@ class CalculatorController(_Mutating):
         self._set_message("")
         return True
 
-    @Slot(str, str, str)
-    def interest(self, principal_text, rate_text, days_text):
+    @Slot(str, result=str)
+    def withholdingFor(self, days_text):
+        """The default withholding rate for a term, as the field shows it."""
+        from services.calculator_service import default_withholding_percent
+
+        try:
+            days = int((days_text or "").strip())
+        except ValueError:
+            return ""
+        if days < 1:
+            return ""
+        return f"{default_withholding_percent(days):g}".replace(".", ",")
+
+    @Slot(str, str, str, str)
+    def interest(self, principal_text, rate_text, days_text, withholding_text=""):
         def action():
             from services.calculator_service import deposit_interest
 
+            withholding = None
+            if (withholding_text or "").strip():
+                withholding = read_rate(withholding_text, say("withholding rate"))
             result = deposit_interest(
                 read_amount(principal_text, say("deposit amount")),
                 read_rate(rate_text, say("yearly interest rate")),
                 read_count(days_text, say("number of days"), 1, 36500),
+                withholding,
             )
+            share = f"{result['withholding_percent']:g}".replace(".", ",")
             self._interest = [
                 {"label": say("Interest after tax"), "value": "+" + money(result["net_interest"]), "tone": 1},
                 {"label": say("At maturity"), "value": money(result["maturity_value"]), "tone": 0},
-                {"label": say("Withholding tax (5 %)"), "value": money(result["tax"]), "tone": 0},
+                {"label": say("Withholding tax ({0} %)", share), "value": money(result["tax"]), "tone": 0},
             ]
 
         if not self._guard(action):

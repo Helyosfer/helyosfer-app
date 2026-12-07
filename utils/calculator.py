@@ -50,8 +50,18 @@ def evaluate_calculator_expression(expression):
         if isinstance(node, ast.BinOp) and type(node.op) in _BINARY_OPERATORS:
             left = evaluate(node.left)
             right = evaluate(node.right)
-            if isinstance(node.op, ast.Pow) and abs(right) > 100:
-                raise ValueError("Üs çok büyük")
+            if isinstance(node.op, ast.Pow):
+                if abs(right) > 100:
+                    raise ValueError("Üs çok büyük")
+                # A big base was not limited: (((9**99)**99)**99)**9 kept
+                # the window frozen for seconds on exact integers. Anything
+                # past the float range is refused before it is computed.
+                if left and abs(right) * math.log10(abs(left)) > 308:
+                    raise ValueError("Sonuç sonlu değil")
+            if isinstance(node.op, ast.Mult) and left and right and (
+                math.log10(abs(left)) + math.log10(abs(right)) > 308
+            ):
+                raise ValueError("Sonuç sonlu değil")
             return _BINARY_OPERATORS[type(node.op)](left, right)
         if (
             isinstance(node, ast.Call)

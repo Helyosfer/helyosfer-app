@@ -53,6 +53,25 @@ def read_quantity(text: str) -> float:
     return value
 
 
+def format_unit_price(value: float) -> str:
+    """A unit price with as many decimals as it needs: 1.234,50 or 0,00001234.
+
+    Two decimals turned a coin worth 0,00001234 into "0,00", and the sell
+    dialog was then filled in with that.
+    """
+    number = abs(float(value))
+    if number == 0 or number >= 1:
+        return format_amount(value)
+    decimals = 2
+    while decimals < 8 and round(number, decimals) == 0:
+        decimals += 1
+    decimals = min(8, decimals + 3)
+    text = f"{number:.{decimals}f}".rstrip("0")
+    if len(text.partition(".")[2]) < 2:
+        text = f"{number:.2f}"
+    return text.replace(".", ",")
+
+
 def format_quantity(value: float) -> str:
     text = f"{value:,.8f}".rstrip("0").rstrip(".")
     return text.replace(",", "X").replace(".", ",").replace("X", ".")
@@ -150,10 +169,10 @@ class AssetsController(_Mutating):
 
         def fetch():
             from database.db import get_all_assets, get_asset_transaction_history
-            from services.price_service import enrich_assets_from_cache
+            from services.asset_service import cached_portfolio
 
             assets = get_all_assets()
-            return assets, enrich_assets_from_cache(assets), get_asset_transaction_history(20)
+            return assets, cached_portfolio(assets), get_asset_transaction_history(20)
 
         def loaded(data):
             if generation != self._generation:
@@ -230,9 +249,11 @@ class AssetsController(_Mutating):
                 "kind": tr(asset["asset_type"]),
                 "quantityText": format_quantity(quantity),
                 "quantity": quantity,
-                "costText": f"{format_amount(unit_cost)} ₺",
-                "priceText": f"{format_amount(price)} ₺" if priced else "—",
-                "priceForm": format_amount(price) if priced else "",
+                "costText": f"{format_unit_price(unit_cost)} ₺",
+                "priceText": f"{format_unit_price(price)} ₺" if priced else "—",
+                "priceForm": format_unit_price(price) if priced else "",
+                "stale": bool(asset.get("stale")),
+                "pricedAt": int(asset.get("priced_at") or 0),
                 "valueText": f"{format_amount(asset_value)} ₺" if priced else "—",
                 "pnlText": (
                     format_signed_amount(pnl)
@@ -289,7 +310,7 @@ class AssetsController(_Mutating):
                     return
                 price = enriched[0].get("current_price") if enriched else None
                 self._quote_busy = False
-                self._quote = format_amount(price) if price else ""
+                self._quote = format_unit_price(price) if price else ""
                 self.quoteChanged.emit()
                 if not price:
                     self._set_message(

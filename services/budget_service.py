@@ -610,10 +610,10 @@ def suggest_category_budget(category_name, lookback_months=3):
     any_data = False
     for offset in range(1, count + 1):
         year, month = _month_shift(today.year, today.month, -offset)
-        total = _actual_category_totals(month, year).get(category_name, 0.0)
+        total = _actual_category_totals(month, year).get(category_name, Decimal("0"))
         totals.append(total)
         any_data = any_data or total > 0
-    return round(sum(totals) / count, 2) if any_data else None
+    return round(sum(totals, Decimal("0")) / count, 2) if any_data else None
 
 
 def get_budget_trend(months=6, end_date=None):

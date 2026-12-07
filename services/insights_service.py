@@ -437,12 +437,22 @@ def detect_anomalies(lookback_days=90, z_threshold=2.0):
     return anomalies
 
 
-def _monthly_expense_series(records):
-    """Reduces the expense records to a "YYYY-MM" -> total dictionary."""
+def _monthly_expense_series(records, today=None, lookback_days=90):
+    """Spending in whole 30-day blocks counted back from today.
+
+    Calendar months were used before, so the half month at each end of the
+    window counted as a full one: someone spending exactly the same every
+    day scored 15 of 100 for "volatility".
+    """
+    today = today or datetime.now().date()
+    blocks = max(1, int(lookback_days) // 30)
     buckets: dict[str, float] = {}
     for rec in records:
-        key = rec["date"].strftime("%Y-%m")
-        buckets[key] = buckets.get(key, 0.0) + rec["amount"]
+        day = rec["date"].date() if hasattr(rec["date"], "date") else rec["date"]
+        index = (today - day).days // 30
+        if 0 <= index < blocks:
+            key = f"block-{index}"
+            buckets[key] = buckets.get(key, 0.0) + rec["amount"]
     return buckets
 
 
@@ -455,8 +465,10 @@ def _score_savings_rate(income, expense):
     clamped to 0.
     """
     if income <= 0:
-
-        return 50.0, 0.0
+        # Spending with no income at all is the worst case, not a neutral
+        # one: it used to give 50 points and could make the total read
+        # "Good" for a month of 90.000 spent and nothing earned.
+        return (0.0, -1.0) if expense > 0 else (50.0, 0.0)
     rate = (income - expense) / income
     return max(0.0, min(100.0, (rate / 0.20) * 100.0)), rate
 
@@ -468,7 +480,8 @@ def _score_debt_ratio(monthly_debt_payment, monthly_income):
     used in credit assessment).
     """
     if monthly_income <= 0:
-        return 50.0, 0.0
+        # Installments with nothing coming in to pay them from.
+        return (0.0, 1.0) if monthly_debt_payment > 0 else (100.0, 0.0)
     ratio = monthly_debt_payment / monthly_income
     return max(0.0, min(100.0, (1.0 - ratio / 0.40) * 100.0)), ratio
 
@@ -539,7 +552,8 @@ def compute_financial_health_score(lookback_days=90, persist=True):
 
     savings_score, savings_rate = _score_savings_rate(total_income, total_expense)
     debt_score, debt_ratio = _score_debt_ratio(monthly_debt_payment, monthly_income)
-    volatility_score, volatility_cv = _score_volatility(_monthly_expense_series(expenses))
+    volatility_score, volatility_cv = _score_volatility(
+        _monthly_expense_series(expenses, lookback_days=lookback_days))
 
     score = round(
         savings_score * 0.50 + debt_score * 0.30 + volatility_score * 0.20, 1
@@ -659,7 +673,8 @@ def generate_monthly_forecast(lookback_days=90, min_days=85):
         daily_income=daily_income,
         daily_expense=daily_expense,
         days=days_remaining,
-        r=0.0001,
+        # No made-up interest: the forecast is what comes in and goes out.
+        r=0.0,
     )
     savings_rate = (
         (total_income - total_expense) / total_income if total_income > 0 else 0.0

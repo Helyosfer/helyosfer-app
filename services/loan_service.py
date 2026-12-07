@@ -85,7 +85,8 @@ def calculate_loan(principal, monthly_rate_percent, months, include_taxes=True,
             raise ValueError("Seçtiğiniz kredi türü için vade çok uzun.")
     extra = _charges(charges)
 
-    tax = (KKDF + BSMV) if include_taxes else Decimal(0)
+    # Housing loans carry neither KKDF nor BSMV.
+    tax = (KKDF + BSMV) if include_taxes and loan_kind != HOUSING else Decimal(0)
     effective = rate * (1 + tax)
     growth = (1 + effective) ** count
     instalment = amount * effective * growth / (growth - 1)
