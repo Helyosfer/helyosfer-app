@@ -56,7 +56,79 @@ def _digits_and_decimal(text):
     return re.sub(r"\D", "", raw), None
 
 
-def parse_amount(text):
+class AmountTooLargeError(ValueError):
+    """More integer digits than any real amount has (see MAX_INTEGER_DIGITS).
+
+    Floats lose whole lira above about 15 digits; an amount past the limit
+    made later small entries vanish from the balance.
+    """
+
+
+_STRICT_GROUPS = {
+    ".": re.compile(r"^[1-9]\d{0,2}(?:\.\d{3})+$"),
+    ",": re.compile(r"^[1-9]\d{0,2}(?:,\d{3})+$"),
+}
+
+
+def normalize_number_text(text, *, decimal=DECIMAL_SEPARATOR):
+    """Hand-typed number text -> a plain "1234.56" string, or ValueError.
+
+    One set of rules for every field (amounts, prices, quantities, quick add,
+    CSV), so the same text can no longer mean 1 in one box and 1000 in the
+    box next to it. `decimal` is the user's decimal separator ("," for
+    1.234,56 and "." for 1,234.56); the other mark is the grouping one.
+
+    - Both marks present: the LAST one is the decimal separator.
+    - Only the decimal mark, once: decimal ("0,125" -> 0.125).
+    - Only the grouping mark, once: grouping when it is followed by exactly
+      three digits and the part before it is 1-3 digits not starting with 0
+      ("1.000" -> 1000, "250.000" -> 250000); otherwise it was meant as a
+      decimal mark ("12.50" -> 12.5, "0.500" -> 0.5).
+    - The same mark several times: only valid as grouping ("1.234.567").
+    """
+    group = "." if decimal == "," else ","
+    raw = str(text or "").strip()
+    cleaned = (
+        raw.replace("₺", "").replace("TL", "").replace("TRY", "")
+        .replace("\u00a0", "").replace("\u202f", "").replace(" ", "")
+        .replace("'", "")
+    )
+    if cleaned.startswith("+"):
+        cleaned = cleaned[1:]
+    if not cleaned:
+        raise ValueError("Tutar boş olamaz.")
+    if not re.fullmatch(r"[\d.,]+", cleaned) or not re.search(r"\d", cleaned):
+        raise ValueError(f"Geçersiz tutar: {text!r}")
+
+    dots, commas = cleaned.count("."), cleaned.count(",")
+    if dots and commas:
+        last = "." if cleaned.rfind(".") > cleaned.rfind(",") else ","
+        other = "," if last == "." else "."
+        integer_part, _, fraction = cleaned.rpartition(last)
+        if last in integer_part or not _STRICT_GROUPS[other].fullmatch(
+            integer_part
+        ) and other in integer_part:
+            raise ValueError(f"Geçersiz tutar: {text!r}")
+        integer = integer_part.replace(other, "")
+    elif dots + commas == 0:
+        integer, fraction = cleaned, ""
+    else:
+        mark = "." if dots else ","
+        if (dots or commas) > 1:
+            if not _STRICT_GROUPS[mark].fullmatch(cleaned):
+                raise ValueError(f"Geçersiz tutar: {text!r}")
+            integer, fraction = cleaned.replace(mark, ""), ""
+        elif mark == group and _STRICT_GROUPS[mark].fullmatch(cleaned):
+            integer, fraction = cleaned.replace(mark, ""), ""
+        else:
+            integer, _, fraction = cleaned.partition(mark)
+    integer = integer.lstrip("0") or "0"
+    if len(integer) > MAX_INTEGER_DIGITS:
+        raise AmountTooLargeError("Tutar çok büyük.")
+    return f"{integer}.{fraction}" if fraction else integer
+
+
+def parse_amount(text, *, max_decimals=None, decimal=None):
     """Converts user amount text to a float; raises ValueError if unreadable.
 
     Accepted formats:
@@ -64,43 +136,39 @@ def parse_amount(text):
       "15,000.00"  -> 15000.0  (English: comma grouping, dot decimal)
       "250.000"    -> 250000.0 (strict grouping pattern: three-digit blocks)
       "250.5"      -> 250.5    (does not match the grouping pattern -> decimal)
+      "0,125"      -> 0.125    (a single comma is always the decimal mark)
       "1500"       -> 1500.0
+
+    `max_decimals`: refuse text with more digits after the decimal mark
+    (money has two; "0,001" used to be read as one lira).
     """
     raw = str(text or "").strip()
     if not raw:
         raise ValueError("Tutar boş olamaz.")
-
-
-    if "-" in raw:
+    if "-" in raw or "\u2212" in raw:
         raise ValueError("Tutar negatif olamaz.")
-    cleaned = raw.replace("₺", "").replace(" ", "").replace("+", "").strip()
-    if not cleaned:
-        raise ValueError("Tutar boş olamaz.")
-    if not re.fullmatch(r"[\d.,]+", cleaned):
-        raise ValueError(f"Geçersiz tutar: {text!r}")
-
-
-    if _GROUPED_PATTERN.fullmatch(cleaned):
-        return float(cleaned.replace(GROUP_SEPARATOR, ""))
-
-
-    if _GROUPED_PATTERN.fullmatch(cleaned.replace(",", ".")) and "." not in cleaned:
-        return float(cleaned.replace(",", ""))
-
-
-    last_dot = cleaned.rfind(".")
-    last_comma = cleaned.rfind(",")
-    if last_dot > last_comma:
-        normalized = cleaned.replace(",", "")
-    elif last_comma > last_dot:
-        normalized = cleaned.replace(".", "").replace(",", ".")
-    else:
-        normalized = cleaned
-
+    normalized = normalize_number_text(
+        raw, decimal=decimal or current_decimal_separator())
+    if max_decimals is not None and "." in normalized:
+        if len(normalized.partition(".")[2]) > max_decimals:
+            raise ValueError("Çok fazla ondalık basamak.")
     try:
         return float(normalized)
     except ValueError:
         raise ValueError(f"Geçersiz tutar: {text!r}") from None
+
+
+_decimal_separator = DECIMAL_SEPARATOR
+
+
+def current_decimal_separator():
+    """The decimal mark of the number format the user chose."""
+    return _decimal_separator
+
+
+def set_decimal_separator(mark):
+    global _decimal_separator
+    _decimal_separator = "." if mark == "." else ","
 
 
 def parse_amount_to_float(text, default=0.0):
@@ -128,6 +196,7 @@ def format_amount_input(text):
 
 
     integer_digits = integer_digits.lstrip("0") or ("0" if integer_digits else "")
+    integer_digits = integer_digits[:MAX_INTEGER_DIGITS]
 
     grouped = ""
     if integer_digits:

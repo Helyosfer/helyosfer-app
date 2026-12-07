@@ -100,6 +100,15 @@ TEXT = {
     "yearly interest rate": "yıllık faiz oranı",
     "yearly return": "yıllık getiri",
     "Enter the {0}.": "Lütfen {0} girin.",
+    "The {0} is too large.": "Girilen {0} çok büyük.",
+    "That date is too far in the past.": "Bu tarih çok eskide kalıyor.",
+    "{0} past payments will be recorded as soon as this is saved.":
+        "Kaydeder kaydetmez geçmişe ait {0} ödeme işlenecek.",
+    "{0} past payments, {1} ₺ in all, will be recorded as soon as this is saved.":
+        "Kaydeder kaydetmez geçmişe ait {0} ödeme, toplam {1} ₺ işlenecek.",
+    "Add and record %1 payments": "Ekle ve %1 ödemeyi işle",
+    "That date is too far in the future.": "Bu tarih çok ileride.",
+    "The {0} cannot be negative.": "Girilen {0} negatif olamaz.",
     "Enter a valid {0}, for example 1.250,50.": "Lütfen geçerli bir {0} girin; örneğin 1.250,50.",
     "Enter the {0} as a whole number.": "Lütfen {0} için tam sayı girin.",
     "Enter the {0}, for example 3,49.": "Lütfen {0} girin; örneğin 3,49.",

@@ -34,10 +34,9 @@ def read_count(text: str, label: str, low: int, high: int) -> int:
 
 
 def read_day(text: str) -> datetime.date:
-    try:
-        return datetime.datetime.strptime((text or "").strip(), "%d.%m.%Y").date()
-    except ValueError:
-        raise FormError(say("Enter the date as DD.MM.YYYY, for example 08.10.2026.")) from None
+    from app.accounts import parse_day
+
+    return parse_day(text)
 
 
 def due_phrase(iso_date: str, today: datetime.date | None = None) -> tuple[str, bool]:
@@ -309,6 +308,38 @@ class RecurringController(_Listing):
             if payment["id"] == payment_id:
                 return payment
         raise FormError(say("This payment is no longer active."))
+
+    @Slot(str, str, str, bool, result=int)
+    def pastCount(self, amount_text, frequency, first_due_text, automatic):
+        """How many payments saving this would record at once (0 if none).
+
+        An automatic item dated in the past records every payment since that
+        date; the form says so on its button before anything is saved.
+        """
+        if not automatic:
+            return 0
+        try:
+            first_due = read_day(first_due_text)
+        except FormError:
+            return 0
+        from services.recurring_service import occurrences_until
+
+        return len(occurrences_until(
+            first_due, frequency or "monthly", first_due.day,
+            datetime.date.today()))
+
+    @Slot(str, str, str, bool, result=str)
+    def pastTotal(self, amount_text, frequency, first_due_text, automatic):
+        count = self.pastCount(amount_text, frequency, first_due_text, automatic)
+        if not count:
+            return ""
+        try:
+            amount = read_amount(amount_text, say("amount"))
+        except FormError:
+            return say("{0} past payments will be recorded as soon as this is saved.", count)
+        return say(
+            "{0} past payments, {1} ₺ in all, will be recorded as soon as this is saved.",
+            count, format_amount(amount * count))
 
     # -- actions -------------------------------------------------------------
     @Slot(str, str, str, str, str, str, bool, int)

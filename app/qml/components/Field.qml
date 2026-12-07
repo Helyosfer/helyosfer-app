@@ -41,26 +41,40 @@ Column {
         // the key takes the digit beyond it.
         Keys.onPressed: function (event) {
             event.accepted = false
-            if (!root.money || selectedText.length > 0) return
-            if (event.key === Qt.Key_Backspace && text[cursorPosition - 1] === ".")
+            if (!root.money) return
+            // Either mark typed in an amount means "the decimals start here".
+            // The grouping dots are the mask's own; a typed "." used to be
+            // dropped, so 12.50 became 1.250.
+            if (event.text === "." || event.text === ",") {
+                event.accepted = true
+                if (text.indexOf(app.decimalMark) >= 0) return
+                if (selectedText.length > 0) remove(selectionStart, selectionEnd)
+                insert(cursorPosition, app.decimalMark)
+                input.remask()
+                return
+            }
+            if (selectedText.length > 0) return
+            if (event.key === Qt.Key_Backspace && text[cursorPosition - 1] === app.groupMark)
                 cursorPosition -= 1
-            else if (event.key === Qt.Key_Delete && text[cursorPosition] === ".")
+            else if (event.key === Qt.Key_Delete && text[cursorPosition] === app.groupMark)
                 cursorPosition += 1
         }
-        onTextEdited: {
-            if (!root.money) return
+        function remask() {
             var masked = app.maskAmount(text, root.signed)
             if (masked === text) return
             // Keep the cursor after the same digits it was after.
-            var kept = /[0-9,−-]/
+            var mark = app.decimalMark
             var before = 0
             for (var i = 0; i < cursorPosition; i++)
-                if (kept.test(text[i])) before++
+                if (/[0-9−-]/.test(text[i]) || text[i] === mark) before++
             text = masked
             var position = 0
             for (var seen = 0; position < masked.length && seen < before; position++)
-                if (kept.test(masked[position])) seen++
+                if (/[0-9−-]/.test(masked[position]) || masked[position] === mark) seen++
             cursorPosition = position
+        }
+        onTextEdited: {
+            if (root.money) remask()
         }
 
         background: Rectangle {

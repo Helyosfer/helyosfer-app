@@ -9,7 +9,7 @@ from PySide6.QtCore import Property, QObject, Signal, Slot
 from app.controllers import display_title, format_amount, short_date
 from services.background_task_manager import BackgroundTaskManager
 from app.language import known_to_services, later, say, tr
-from utils.formatters import parse_amount
+from utils.formatters import AmountTooLargeError, parse_amount
 from utils.logging_config import get_logger
 
 CHECKING = "checking"
@@ -39,16 +39,52 @@ def is_explained(error: Exception) -> bool:
     return isinstance(error, FormError) or known_to_services(str(error))
 
 
-def read_amount(text: str, label: str, *, optional: bool = False) -> float:
+def read_amount(text: str, label: str, *, optional: bool = False,
+                decimals: int = 2) -> float:
+    """Typed amount text -> a float, or a FormError the user can act on.
+
+    `decimals` is how many digits may follow the decimal mark: two for money,
+    more for a unit price (a coin can cost 0,00001234).
+    """
     text = (text or "").strip()
     if not text:
         if optional:
             return 0.0
         raise FormError(say("Enter the {0}.", label))
     try:
-        return parse_amount(text)
+        return parse_amount(text, max_decimals=decimals)
+    except AmountTooLargeError:
+        raise FormError(say("The {0} is too large.", label)) from None
     except ValueError:
+        if "-" in text or "\u2212" in text:
+            raise FormError(say("The {0} cannot be negative.", label)) from None
         raise FormError(say("Enter a valid {0}, for example 1.250,50.", label)) from None
+
+
+# How far from today a typed date may be. A one-digit slip (2016 for 2026,
+# 0001 for 2001) used to be accepted and could back-fill a decade of
+# automatic payments in one go.
+YEARS_BACK = 50
+YEARS_AHEAD = 10
+
+
+def check_date_range(day: datetime.date) -> datetime.date:
+    today = datetime.date.today()
+    if day.year < today.year - YEARS_BACK:
+        raise FormError(say("That date is too far in the past."))
+    if day.year > today.year + YEARS_AHEAD:
+        raise FormError(say("That date is too far in the future."))
+    return day
+
+
+def parse_day(text: str) -> datetime.date:
+    """'DD.MM.YYYY' (also D.M.YYYY, DD/MM/YYYY, DD-MM-YYYY) -> a date."""
+    cleaned = (text or "").strip().replace("/", ".").replace("-", ".")
+    try:
+        day = datetime.datetime.strptime(cleaned, "%d.%m.%Y").date()
+    except ValueError:
+        raise FormError(say("Enter the date as DD.MM.YYYY, for example 08.10.2026.")) from None
+    return check_date_range(day)
 
 
 def read_date(text: str) -> str | None:
@@ -56,10 +92,7 @@ def read_date(text: str) -> str | None:
     text = (text or "").strip()
     if not text:
         return None
-    try:
-        day = datetime.datetime.strptime(text, "%d.%m.%Y").date()
-    except ValueError:
-        raise FormError(say("Enter the date as DD.MM.YYYY, for example 08.10.2026.")) from None
+    day = parse_day(text)
     now = datetime.datetime.now()
     if day == now.date():
         return None

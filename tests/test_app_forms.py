@@ -186,3 +186,36 @@ class FormInputTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipIf(read_amount is None, "PySide6 is not installed")
+class DateAndBackfillGuardTest(unittest.TestCase):
+    def test_a_slipped_year_is_refused(self):
+        for text in ("01.01.0001", "31.12.9999", "01.01.1900"):
+            with self.subTest(text=text):
+                with self.assertRaises(FormError):
+                    read_date(text)
+
+    def test_other_separators_are_read(self):
+        day = datetime.date.today() - datetime.timedelta(days=3)
+        for pattern in ("%d/%m/%Y", "%d-%m-%Y", "%d.%m.%Y"):
+            with self.subTest(pattern=pattern):
+                self.assertTrue(read_date(day.strftime(pattern)).startswith(
+                    day.isoformat()))
+
+    def test_the_form_counts_what_a_past_start_will_record(self):
+        from app.payments import RecurringController
+
+        controller = RecurringController.__new__(RecurringController)
+        start = datetime.date.today().replace(day=1)
+        year_ago = start.replace(year=start.year - 1)
+        count = RecurringController.pastCount(
+            controller, "100", "monthly", year_ago.strftime("%d.%m.%Y"), True)
+        self.assertEqual(count, 13)
+        self.assertEqual(RecurringController.pastCount(
+            controller, "100", "monthly", year_ago.strftime("%d.%m.%Y"),
+            False), 0)
+        note = RecurringController.pastTotal(
+            controller, "100", "monthly", year_ago.strftime("%d.%m.%Y"), True)
+        self.assertIn("13", note)
+        self.assertIn("1.300,00", note)

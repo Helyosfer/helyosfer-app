@@ -11,6 +11,7 @@ from __future__ import annotations
 from PySide6.QtCore import Property, Signal, Slot
 
 from app.accounts import FormError, _Mutating, read_amount
+from utils.formatters import parse_amount
 from app.controllers import display_title, format_amount, short_date
 from services.background_task_manager import BackgroundTaskManager
 from app.language import later, percent, say, tr
@@ -38,12 +39,13 @@ _CODE_HINTS = {
 
 
 def read_quantity(text: str) -> float:
-    """'1.250,5' or '0.00012' -> a positive float. A comma is always decimal."""
-    cleaned = (text or "").strip().replace(" ", "")
-    if "," in cleaned:
-        cleaned = cleaned.replace(".", "").replace(",", ".")
+    """'1.250,5', '1.000' or '0.00012' -> a positive float.
+
+    The same rules as every amount field (`normalize_number_text`): "1.000"
+    is a thousand here too, as it is in the unit price box beside it.
+    """
     try:
-        value = float(cleaned)
+        value = parse_amount(text, max_decimals=8)
     except ValueError:
         raise FormError(say("Enter a valid quantity, for example 2 or 0,5.")) from None
     if not 0 < value < 1e12:
@@ -329,7 +331,7 @@ class AssetsController(_Mutating):
                 asset_name=label or symbol,
                 asset_code=symbol,
                 asset_type=asset_type,
-                purchase_price=read_amount(price_text, say("unit price")),
+                purchase_price=read_amount(price_text, say("unit price"), decimals=8),
                 quantity=read_quantity(quantity_text),
                 account_id=account_id if deduct else None,
                 deduct_from_balance=deduct,
@@ -346,7 +348,7 @@ class AssetsController(_Mutating):
                 raise FormError(say("Choose the account that receives the money."))
             quantity = read_quantity(quantity_text) if (quantity_text or "").strip() else None
             AssetSaleService.sell(
-                asset_id, read_amount(price_text, say("unit price")), account_id,
+                asset_id, read_amount(price_text, say("unit price"), decimals=8), account_id,
                 quantity=quantity,
             )
 

@@ -58,6 +58,7 @@ CSV_HEADER = [
 
 
 _RECORD_KINDS = frozenset({"islem", "varlik", "borc", "tekrarlanan"})
+_MAX_HEADER_SCAN = 40
 
 
 _COLUMN_ALIASES = {
@@ -74,35 +75,96 @@ _COLUMN_ALIASES = {
     "islem aciklamasi": "aciklama", "işlem açıklaması": "aciklama",
 }
 
-_INCOME_WORDS = {"gelir", "income", "alacak", "credit", "+"}
-_EXPENSE_WORDS = {"gider", "expense", "harcama", "borc", "borç", "debit", "-"}
+def _fold_alias(text):
+    import unicodedata
+
+    folded = unicodedata.normalize("NFKD", text.casefold())
+    return "".join(c for c in folded if not unicodedata.combining(c)).replace(
+        "ı", "i")
+
+
+_FOLDED_ALIASES = {_fold_alias(k): v for k, v in _COLUMN_ALIASES.items()}
+_FOLDED_ALIASES.update({
+    "islem tutari (tl)": "tutar", "tutar(tl)": "tutar", "islem tutari tl": "tutar",
+    "aciklama/islem": "aciklama", "islem": "aciklama", "detay": "aciklama",
+    "valor": "tarih", "valor tarihi": "tarih", "tarih/saat": "tarih",
+    "b/a": "tur", "borc / alacak": "tur", "islem tipi": "tur",
+})
+_INCOME_WORDS = {"gelir", "income", "alacak", "credit", "+", "a", "cr",
+                 "giris", "para girisi"}
+_EXPENSE_WORDS = {"gider", "expense", "harcama", "borc", "borç", "debit", "-",
+                  "b", "dr", "cikis", "para cikisi"}
+# Statements that put money out and money in into two columns.
+_DEBIT_HEADERS = {"borc", "borc tutari", "cikan", "cikis", "para cikisi",
+                  "debit", "giden", "harcama tutari", "odenen"}
+_CREDIT_HEADERS = {"alacak", "alacak tutari", "giren", "giris", "para girisi",
+                   "credit", "gelen", "yatan"}
 
 _BANK_CATEGORY_HINTS = (
-    (("migros", "carrefour", "bim", "a101", "şok", "sok", "file market", "market"), "Süpermarket"),
-    (("starbucks", "kahve", "restoran", "kafe", "cafe", "yemeksepeti", "getiryemek"), "Dışarıda Yemek"),
-    (("taksi", "bitaksi", "uber", "martı"), "Taksi"),
-    (("opet", "shell", "petrol", "bp ", "akaryakıt", "benzin"), "Akaryakıt"),
-    (("netflix", "spotify", "youtube", "icloud", "chatgpt"), "Dijital Abonelik"),
-    (("elektrik", "enerjisa", "ck bogazici"), "Elektrik"),
-    (("iski", "aski", "su faturası"), "Su"),
-    (("igdaş", "igdas", "doğalgaz"), "Doğalgaz"),
-    (("turkcell", "vodafone", "türk telekom", "turk telekom", "superonline"), "İnternet"),
-    (("eczane", "hastane", "klinik"), "Sağlık"),
-    (("maaş", "maas", "bordro", "salary"), "Maaş"),
+    ("expense", ("migros", "carrefour", "bim", "a101", "sok market", "sok",
+                 "file market", "market", "bakkal"), "Süpermarket"),
+    ("expense", ("starbucks", "kahve", "restoran", "kafe", "cafe"),
+     "Dışarıda Yemek"),
+    ("expense", ("yemeksepeti", "getiryemek", "trendyol yemek"),
+     "Paket Servis"),
+    ("expense", ("taksi", "bitaksi", "uber", "marti"), "Taksi"),
+    ("expense", ("opet", "shell", "petrol", "bp", "akaryakit", "benzin",
+                 "total"), "Akaryakıt"),
+    ("expense", ("netflix", "spotify", "youtube", "icloud", "chatgpt",
+                 "disney", "exxen", "blutv"), "Dijital Abonelik"),
+    ("expense", ("elektrik", "enerjisa", "ck bogazici"), "Elektrik"),
+    ("expense", ("iski", "aski", "su faturasi"), "Su"),
+    ("expense", ("igdas", "dogalgaz"), "Doğalgaz"),
+    ("expense", ("turkcell", "vodafone", "turk telekom", "superonline"),
+     "İnternet"),
+    ("expense", ("eczane",), "İlaç/Eczane"),
+    ("expense", ("hastane", "klinik"), "Hastane"),
+    ("expense", ("trendyol", "hepsiburada", "amazon", "n11"), "Pazaryeri"),
+    ("income", ("maas", "bordro", "salary"), "Maaş"),
+    ("income", ("iade", "refund"), "İade"),
+    ("income", ("faiz",), "Faiz Getirisi"),
 )
+OTHER_CATEGORY = {"expense": "Diğer Gider", "income": "Diğer Gelir"}
 
 
-def _guess_bank_category(description: str) -> str:
-    lowered = (description or "").casefold()
-    for words, category in _BANK_CATEGORY_HINTS:
-        if any(word in lowered for word in words):
-            return category
-    return "Diğer"
+def _fold(text):
+    from services.search_service import normalize
+
+    return normalize(text)
+
+
+def _guess_bank_category(description: str, kind: str = "expense",
+                         available=None) -> str:
+    """A category for a bank row, matched on whole words of its text.
+
+    Only a category that exists for that direction is chosen: the old guess
+    gave an "Iade Migros" refund the expense category Groceries, and named
+    categories ("Diğer", "Sağlık") that were never created.
+    """
+    import re
+
+    words = set(re.findall(r"[a-z0-9]+", _fold(description)))
+    folded = " ".join(re.findall(r"[a-z0-9]+", _fold(description)))
+    for hint_kind, keywords, category in _BANK_CATEGORY_HINTS:
+        if hint_kind != kind:
+            continue
+        if available is not None and category not in available:
+            continue
+        for keyword in keywords:
+            if (" " in keyword and f" {keyword} " in f" {folded} ") or (
+                keyword in words
+            ):
+                return category
+    return OTHER_CATEGORY[kind]
+
 
 _DATE_FORMATS = [
     "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d",
+    "%Y-%m-%dT%H:%M:%S", "%Y/%m/%d",
     "%d/%m/%Y %H:%M:%S", "%d/%m/%Y %H:%M", "%d/%m/%Y",
     "%d.%m.%Y %H:%M:%S", "%d.%m.%Y %H:%M", "%d.%m.%Y",
+    "%d-%m-%Y %H:%M:%S", "%d-%m-%Y %H:%M", "%d-%m-%Y",
+    "%d.%m.%y", "%d/%m/%y",
 ]
 
 
@@ -318,107 +380,242 @@ def _normalize_date(raw):
     return None
 
 
-def parse_transactions_csv(path):
-    """Extracts the importable transaction rows from a CSV."""
+class CsvUnreadableError(ValueError):
+    """The file has content, but no table with a date and an amount."""
+
+
+def _read_text(path):
+    """The file as text, whatever Windows program wrote it.
+
+    Turkish bank exports are often in Windows-1254 rather than UTF-8; reading
+    those as UTF-8 failed the whole import on the first "Ş".
+    """
+    raw = Path(path).read_bytes()
+    if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return raw.decode("utf-16")
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return raw.decode("cp1254", errors="replace")
+
+
+def _pick_delimiter(line):
+    counts = {d: line.count(d) for d in (";", ",", "\t", "|")}
+    best = max(counts, key=counts.get)
+    return best if counts[best] else ","
+
+
+def _header_fields(cells):
+    """Folded header cell -> the column it stands for."""
+    mapping = {}
+    for index, cell in enumerate(cells):
+        key = _fold(cell).strip().replace("\u0307", "")
+        if key in _FOLDED_ALIASES:
+            mapping.setdefault(_FOLDED_ALIASES[key], index)
+        elif key in _DEBIT_HEADERS:
+            mapping.setdefault("borc_tutari", index)
+        elif key in _CREDIT_HEADERS:
+            mapping.setdefault("alacak_tutari", index)
+        elif key == "kayit_turu":
+            mapping.setdefault("kayit_turu", index)
+        elif key == CSV_VERSION_COLUMN:
+            mapping.setdefault(CSV_VERSION_COLUMN, index)
+    return mapping
+
+
+def _locate_header(lines):
+    """(line index, delimiter, columns) of the header row, or None.
+
+    Bank statements often start with a few lines about the account before
+    the table; the header is the first line that names a date and an amount.
+    """
+    for number, line in enumerate(lines[:_MAX_HEADER_SCAN]):
+        if not line.strip():
+            continue
+        delimiter = _pick_delimiter(line)
+        cells = next(csv.reader([line], delimiter=delimiter), [])
+        columns = _header_fields(cells)
+        has_amount = "tutar" in columns or (
+            "borc_tutari" in columns or "alacak_tutari" in columns
+        )
+        if "tarih" in columns and has_amount:
+            return number, delimiter, columns
+    return None
+
+
+def _signed_amount(raw, *, own_format):
+    """A cell's amount as a float with its sign, or None if unreadable."""
+    from utils.formatters import normalize_number_text
+
+    text = (raw or "").strip().replace("\u2212", "-")
+    if not text:
+        return None
+    negative = False
+    if text.startswith("(") and text.endswith(")"):
+        negative, text = True, text[1:-1]
+    if text.startswith("-"):
+        negative, text = True, text[1:]
+    elif text.endswith("-"):
+        negative, text = True, text[:-1]
+    for token in ("₺", "TRY", "TL", "try", "tl"):
+        text = text.replace(token, "")
+    try:
+        if own_format:
+            # Helyosfer's own export writes plain "1500.25".
+            value = float(text.strip())
+        else:
+            value = float(normalize_number_text(text, decimal=","))
+    except ValueError:
+        return None
+    if not math.isfinite(value):
+        return None
+    return -value if negative else value
+
+
+def parse_transactions_csv(path, *, positive_is_expense=False,
+                           categories=None):
+    """Extracts the importable transaction rows from a CSV.
+
+    `positive_is_expense`: for a card statement, which lists purchases as
+    positive amounts. `categories`: {"income": set, "expense": set} of the
+    categories that exist; a guessed category outside them is not used.
+    """
     records, skipped = [], 0
+    lines = _read_text(path).splitlines()
+    located = _locate_header(lines)
+    if located is None:
+        if any(line.strip() for line in lines):
+            raise CsvUnreadableError("CSV dosyasında tarih ve tutar sütunu bulunamadı.")
+        return [], 0
+    start, delimiter, columns = located
+    own_format = CSV_VERSION_COLUMN in columns
+    reader = csv.reader(lines[start + 1:], delimiter=delimiter)
 
-    with open(path, "r", newline="", encoding="utf-8-sig") as f:
-        first_line = f.readline()
-        f.seek(0)
-        delimiter = ";" if first_line.count(";") > first_line.count(",") else ","
-        reader = csv.DictReader(f, delimiter=delimiter)
-        if not reader.fieldnames:
-            return [], 0
+    def cell(row, key):
+        index = columns.get(key)
+        if index is None or index >= len(row):
+            return ""
+        return row[index] or ""
 
-        header_map = {}
-        for name in reader.fieldnames:
-            key = (name or "").strip().lower().replace("\u0307", "")
-            if key and key not in header_map:
-                header_map[key] = name
-        field_map = {}
-        for key, raw_name in header_map.items():
-            alias = _COLUMN_ALIASES.get(key)
-            if alias and alias not in field_map:
-                field_map[alias] = raw_name
+    for row in reader:
+        if not any((value or "").strip() for value in row):
+            continue
+        unescape = False
+        if own_format:
+            version = _row_escape_version(cell(row, CSV_VERSION_COLUMN))
+            if version is _AMBIGUOUS:
+                skipped += 1
+                continue
+            unescape = version is not None
 
-        type_col = header_map.get("kayit_turu")
-        version_col = header_map.get(CSV_VERSION_COLUMN)
-        has_tur_col = "tur" in field_map
-
-        def _text(row, key, unescape):
-            raw = row.get(field_map.get(key, ""), "") or ""
+        def text(key):
+            raw = cell(row, key)
             return unescape_csv_text(raw) if unescape else raw
 
-        for row in reader:
-            unescape = False
-            if version_col is not None:
-                version = _row_escape_version(row.get(version_col))
-                if version is _AMBIGUOUS:
-                    skipped += 1
-                    continue
-                unescape = version is not None
-
-            if type_col is not None:
-                kayit_turu = (row.get(type_col) or "").strip().lower()
-                if kayit_turu not in _RECORD_KINDS:
-                    skipped += 1
-                    continue
-                if kayit_turu != "islem":
-                    continue
-
-            date = _normalize_date(row.get(field_map.get("tarih", ""), ""))
-            if not date:
+        if "kayit_turu" in columns:
+            kind = cell(row, "kayit_turu").strip().lower()
+            if kind not in _RECORD_KINDS:
                 skipped += 1
                 continue
-
-            raw_amount = (row.get(field_map.get("tutar", ""), "") or "").strip()
-            for token in ("₺", "TL", "TRY", "tl", "try"):
-                raw_amount = raw_amount.replace(token, "")
-            raw_amount = raw_amount.replace("−", "-").strip()
-            try:
-                if "," in raw_amount and raw_amount.count(",") == 1:
-                    raw_amount = raw_amount.replace(".", "").replace(",", ".")
-                parsed_amount = float(raw_amount)
-                if not math.isfinite(parsed_amount) or parsed_amount == 0:
-                    raise ValueError
-            except ValueError:
-                skipped += 1
+            if kind != "islem":
                 continue
 
-            raw_tur = _text(row, "tur", unescape).strip().lower()
-            if has_tur_col or raw_tur:
-                if parsed_amount <= 0:
-                    skipped += 1
-                    continue
-                if raw_tur in _INCOME_WORDS:
-                    tx_type = "income"
-                elif raw_tur in _EXPENSE_WORDS:
-                    tx_type = "expense"
-                else:
-                    skipped += 1
-                    continue
-                amount = parsed_amount
+        date = _normalize_date(cell(row, "tarih"))
+        if not date:
+            skipped += 1
+            continue
+
+        tx_type = None
+        if "tutar" in columns:
+            parsed_amount = _signed_amount(cell(row, "tutar"),
+                                           own_format=own_format)
+        else:
+            debit = _signed_amount(cell(row, "borc_tutari"), own_format=False)
+            credit = _signed_amount(cell(row, "alacak_tutari"),
+                                    own_format=False)
+            if debit:
+                parsed_amount, tx_type = abs(debit), "expense"
+            elif credit:
+                parsed_amount, tx_type = abs(credit), "income"
             else:
-                tx_type = "expense" if parsed_amount < 0 else "income"
-                amount = abs(parsed_amount)
+                parsed_amount = None
+        if parsed_amount is None or parsed_amount == 0:
+            skipped += 1
+            continue
 
-            description = _text(row, "aciklama", unescape).strip()
-            category = _text(row, "kategori", unescape).strip()
-            if not category:
-                category = _guess_bank_category(description) if "kategori" not in field_map else "Diğer"
+        raw_tur = _fold(text("tur")).strip()
+        if tx_type is not None:
+            amount = parsed_amount
+        elif raw_tur:
+            if parsed_amount < 0:
+                # A direction word AND a minus sign disagree about which
+                # way the money went; the row is not guessed at.
+                skipped += 1
+                continue
+            if raw_tur in _INCOME_WORDS:
+                tx_type = "income"
+            elif raw_tur in _EXPENSE_WORDS:
+                tx_type = "expense"
+            else:
+                skipped += 1
+                continue
+            amount = abs(parsed_amount)
+        elif "tur" in columns and own_format:
+            skipped += 1
+            continue
+        else:
+            negative = parsed_amount < 0
+            if positive_is_expense:
+                tx_type = "income" if negative else "expense"
+            else:
+                tx_type = "expense" if negative else "income"
+            amount = abs(parsed_amount)
+        amount = round(amount, 2)
+        if amount == 0:
+            skipped += 1
+            continue
 
-            records.append({
-                "date": date,
-                "type": tx_type,
-                "category": category,
-                "amount": amount,
-                "description": description,
-            })
+        description = text("aciklama").strip()
+        category = text("kategori").strip()
+        available = None if categories is None else categories.get(tx_type)
+        if (category and not own_format and available is not None
+                and category not in available):
+            # A bank's own category name that this profile does not have.
+            category = ""
+        if not category:
+            category = _guess_bank_category(description, tx_type, available)
+
+        records.append({
+            "date": date,
+            "type": tx_type,
+            "category": category,
+            "amount": amount,
+            "description": description,
+        })
 
     return records, skipped
 
 
-def import_transactions_from_csv(path, account_id=DEFAULT_ACCOUNT_ID):
+def _is_credit_card(account_id):
+    with managed_connection() as conn:
+        row = conn.execute(
+            "SELECT type FROM accounts WHERE id = ?", (account_id,)
+        ).fetchone()
+    return bool(row) and row[0] == "credit_card"
+
+
+def _known_categories():
+    with managed_connection() as conn:
+        rows = conn.execute("SELECT name, type FROM categories").fetchall()
+    known = {"income": set(), "expense": set()}
+    for name, kind in rows:
+        if kind in known:
+            known[kind].add(name)
+    return known
+
+
+def import_transactions_from_csv(path, account_id=DEFAULT_ACCOUNT_ID,
+                                 positive_is_expense=None):
     """Imports the transactions in a CSV through TransactionService.
 
     Because encryption and the accounts.balance update happen atomically
@@ -432,7 +629,14 @@ def import_transactions_from_csv(path, account_id=DEFAULT_ACCOUNT_ID):
     """
     from services.transaction_service import TransactionService
 
-    records, skipped = parse_transactions_csv(path)
+    records, skipped = parse_transactions_csv(
+        path,
+        positive_is_expense=(
+            _is_credit_card(account_id) if positive_is_expense is None
+            else positive_is_expense
+        ),
+        categories=_known_categories(),
+    )
     present = _existing_transaction_keys(account_id) if records else Counter()
     net_delta = 0.0
     imported = 0
@@ -456,6 +660,9 @@ def import_transactions_from_csv(path, account_id=DEFAULT_ACCOUNT_ID):
 
 
             enforce_credit_limit=False,
+            # A year-old "Netflix" row is history, not a subscription that
+            # fell due a year ago.
+            detect_subscription=False,
         )
         net_delta += rec["amount"] if rec["type"] == "income" else -rec["amount"]
         imported += 1
