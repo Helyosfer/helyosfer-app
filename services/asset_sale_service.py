@@ -13,10 +13,14 @@ from utils.financial_decimal import decimal_from, fiat
 
 class AssetSaleService:
     @staticmethod
-    def sell(asset_id, sell_price_per_unit, account_id, *, quantity=None, _fault_hook=None):
+    def sell(asset_id, sell_price_per_unit, account_id, *, quantity=None, fee=0,
+             _fault_hook=None):
         price = decimal_from(sell_price_per_unit)
         if price <= 0:
             raise ValueError("Satış fiyatı sıfırdan büyük olmalıdır.")
+        commission = decimal_from(fee or 0)
+        if commission < 0:
+            raise ValueError("Komisyon negatif olamaz.")
         conn = get_connection()
         try:
             with conn:
@@ -36,7 +40,10 @@ class AssetSaleService:
                 sold = owned if quantity is None else decimal_from(quantity)
                 if sold <= 0 or sold > owned:
                     raise ValueError("Satılacak miktar geçersiz.")
-                proceeds = fiat(price * sold)
+                # What reaches the account: the sale less the commission.
+                proceeds = fiat(price * sold - commission)
+                if proceeds <= 0:
+                    raise ValueError("Komisyon satış tutarından büyük olamaz.")
                 if _fault_hook: _fault_hook("before_asset_write")
                 remaining = owned - sold
                 if remaining == 0:
@@ -59,7 +66,8 @@ class AssetSaleService:
                 desc = (
                     f"{row['asset_name']} ({row['asset_code']}) satıldı — "
                     f"{sold:f} adet, birim fiyat {price:,.2f} ₺ "
-                    f"(K/Z: {sign}{abs(pnl):,.2f} ₺)"
+                    + (f"komisyon {commission:,.2f} ₺ " if commission > 0 else "")
+                    + f"(K/Z: {sign}{abs(pnl):,.2f} ₺)"
                 )
                 now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
                 cursor.execute("INSERT INTO transactions (account_id,amount,type,category,description,transaction_date) VALUES (?,?,'income','Varlık Satışı',?,?)", (account_id, encrypt(str(proceeds), SECRET_KEY), encrypt(desc, SECRET_KEY), now))

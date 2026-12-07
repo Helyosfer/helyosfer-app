@@ -76,16 +76,24 @@ class AssetPurchaseService:
         account_id=None,
         purchase_date=None,
         deduct_from_balance=True,
+        fee=0,
     ):
         price = float(purchase_price)
         qty = float(quantity)
         if price <= 0 or qty <= 0:
             raise ValueError("Fiyat ve miktar sıfırdan büyük olmalıdır.")
+        commission = decimal_from(fee or 0)
+        if commission < 0:
+            raise ValueError("Komisyon negatif olamaz.")
 
-
+        # A broker's commission is part of what the holding cost: it is paid
+        # with the purchase and spread over the units, so profit and loss
+        # count it.
         invested_amount = float(
-            fiat(decimal_from(purchase_price) * decimal_from(quantity))
+            fiat(decimal_from(purchase_price) * decimal_from(quantity) + commission)
         )
+        if commission > 0:
+            price = float(decimal_from(invested_amount) / decimal_from(quantity))
 
         if deduct_from_balance and account_id is None:
             account_id = AssetPurchaseService._pick_funding_account(
@@ -94,7 +102,8 @@ class AssetPurchaseService:
         when = purchase_date or datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         description = (
             f"{asset_name} ({str(asset_code).upper()}) alındı — "
-            f"{qty:g} adet, birim fiyat {price:,.2f} ₺"
+            f"{qty:g} adet, birim fiyat {float(purchase_price):,.2f} ₺"
+            + (f", komisyon {float(commission):,.2f} ₺" if commission > 0 else "")
         )
         conn = get_connection()
         try:

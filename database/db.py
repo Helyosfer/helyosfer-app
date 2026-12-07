@@ -501,6 +501,7 @@ def get_all_assets():
             "asset_type":     r["asset_type"],
             "purchase_price": dec_price,
             "quantity":       dec_quantity,
+            "purchase_date":  r["purchase_date"],
         })
     return assets
 

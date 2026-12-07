@@ -27,8 +27,24 @@ def collect_reminders(today: datetime.date | None = None,
     items.extend(_payments(today, days))
     items.extend(_cards(today, days))
     items.extend(_goals(today))
+    items.extend(_price_alerts(today))
     items.sort(key=lambda item: item["date"])
     return items
+
+
+def _price_alerts(today):
+    """Target prices reached, by the last prices fetched (no network)."""
+    from database.db import get_all_assets
+    from services.asset_service import cached_portfolio
+    from services.price_alert_service import triggered
+
+    holdings = cached_portfolio(get_all_assets())
+    return [
+        {"kind": "alert", "name": hit["code"], "date": today.isoformat(),
+         "amount": hit["price"], "overdue": False,
+         "above": hit.get("above"), "below": hit.get("below")}
+        for hit in triggered(holdings)
+    ]
 
 
 def _payments(today, days):
