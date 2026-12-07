@@ -122,3 +122,13 @@ class StateTransitionTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ClockCorrectionTest(unittest.TestCase):
+    def test_a_failure_stamped_in_the_future_never_locks_longer_than_the_maximum(self):
+        from security.security_service import LoginThrottle
+
+        state = {"failed_attempts": 50, "last_failed_at": 10_000_000.0}
+        remaining = LoginThrottle.seconds_remaining(state, now=1_000.0)
+        self.assertLessEqual(
+            remaining, LoginThrottle._lockout_duration(50))

@@ -21,6 +21,7 @@ from Crypto.Hash import SHA256
 from database.db import DB_NAME
 from utils import aead_crypto
 from utils.app_paths import data_dir
+from utils.key_provider import clear_escrow_slot, escrow_slot
 from utils.errors import (
     DataMigrationError,
     IntegrityVerificationError,
@@ -419,7 +420,9 @@ def _backup_auth_tag(metadata, passphrase):
 
 
 def _sqlite_backup(source_path, destination_path):
-    source_uri = f"file:{Path(source_path).resolve()}?mode=ro"
+    # as_uri() percent-encodes the path; a folder name with "%" in it used
+    # to be read as an escape sequence and the backup failed to open.
+    source_uri = f"{Path(source_path).resolve().as_uri()}?mode=ro"
     with closing(sqlite3.connect(source_uri, uri=True)) as source:
         with closing(sqlite3.connect(destination_path)) as destination:
             source.backup(destination)
@@ -521,10 +524,20 @@ def create_backup(
         _sqlite_backup(db_path, db_copy)
         _integrity_check(db_copy)
         aead_checked = verify_database_key(db_copy, key)
+        members = ["finance.db", "metadata.json", "key.recovery.json"]
+        config_digest = None
+        if config_path and Path(config_path).is_file():
+            shutil.copy2(config_path, temp / "config.json")
+            members.append("config.json")
+            config_digest = _sha256_file(temp / "config.json")
         metadata = {
             "format_version": 2,
             "created_at": datetime.now(timezone.utc).isoformat(),
             "database_sha256": _sha256_file(db_copy),
+            # Authenticated with the rest of the metadata, so a backup file
+            # edited by someone without the passphrase cannot carry a
+            # different password hash into the restored profile.
+            "config_sha256": config_digest,
             "key_fingerprint": hashlib.sha256(key).hexdigest(),
             "aead_records_verified": aead_checked,
             "authentication_salt": base64.b64encode(os.urandom(16)).decode("ascii"),
@@ -536,10 +549,6 @@ def create_backup(
         (temp / "key.recovery.json").write_text(
             json.dumps(recovery, indent=2), encoding="utf-8"
         )
-        members = ["finance.db", "metadata.json", "key.recovery.json"]
-        if config_path and Path(config_path).is_file():
-            shutil.copy2(config_path, temp / "config.json")
-            members.append("config.json")
 
         staged = temp / "backup.zip"
         with zipfile.ZipFile(staged, "w", zipfile.ZIP_DEFLATED) as archive:
@@ -612,15 +621,72 @@ def _verify_staged(temp, passphrase):
         raise IntegrityVerificationError(
             "Backup AEAD doğrulama sayısı eşleşmiyor."
         )
+    config_file = temp / "config.json"
+    config_bytes = config_file.read_bytes() if config_file.exists() else None
+    config_authenticated = "config_sha256" in metadata
+    if config_authenticated:
+        expected_config = metadata["config_sha256"]
+        if expected_config is None:
+            if config_bytes is not None:
+                raise IntegrityVerificationError(
+                    "Backup beklenmeyen bir ayar dosyası içeriyor."
+                )
+        else:
+            expected_config = _require_hex_digest(
+                expected_config, "ayar dosyası hash'i")
+            if (
+                config_bytes is None
+                or hashlib.sha256(config_bytes).hexdigest() != expected_config
+            ):
+                raise IntegrityVerificationError(
+                    "Backup ayar dosyası hash'i eşleşmiyor."
+                )
     return {
         "key": key,
         "metadata": metadata,
-        "config": (
-            (temp / "config.json").read_bytes()
-            if (temp / "config.json").exists()
-            else None
-        ),
+        "config": config_bytes,
+        "config_authenticated": config_authenticated,
     }
+
+
+_PROFILE_SECURITY_KEYS = ("security", "security_throttle")
+
+
+def _config_for_restore(verification, current_config_path):
+    """The config bytes to write for a restore.
+
+    Backups made before `config_sha256` existed carry an unauthenticated
+    config. Their password hash and lockout state could have been edited by
+    anyone holding the file, so those two entries are taken from the profile
+    being replaced instead; everything else (theme, language, preferences)
+    comes from the backup as before.
+    """
+    incoming = verification["config"]
+    if incoming is None or verification.get("config_authenticated"):
+        return incoming
+    try:
+        backup_config = json.loads(incoming.decode("utf-8"))
+    except (UnicodeError, ValueError):
+        backup_config = None
+    if not isinstance(backup_config, dict):
+        return None
+    current_config = {}
+    if current_config_path is not None and Path(current_config_path).exists():
+        try:
+            loaded = json.loads(
+                Path(current_config_path).read_text(encoding="utf-8")
+            )
+        except (OSError, UnicodeError, ValueError):
+            loaded = {}
+        if isinstance(loaded, dict):
+            current_config = loaded
+    for name in _PROFILE_SECURITY_KEYS:
+        backup_config.pop(name, None)
+        if name in current_config:
+            backup_config[name] = current_config[name]
+    return json.dumps(backup_config, ensure_ascii=False, indent=2).encode(
+        "utf-8"
+    )
 
 
 def verify_backup(package_path, passphrase):
@@ -670,7 +736,7 @@ def _savings_json_path(db_path):
 
 
 def _write_journal(journal_dir, state, db_path, config, had_config,
-                   had_savings_json=False):
+                   had_savings_json=False, *, had_key=None, key_path=None):
     """Write the journal ATOMICALLY: a temporary file plus os.replace.
 
     Writing directly would leave a half-written or corrupt journal if the
@@ -688,6 +754,12 @@ def _write_journal(journal_dir, state, db_path, config, had_config,
         "had_config": bool(had_config),
         "had_savings_json": bool(had_savings_json),
     }
+    if had_key is not None:
+        # Present only in journals that escrowed the previous key, so a
+        # journal from an older release is still recovered as before.
+        payload["had_key"] = bool(had_key)
+        if key_path is not None:
+            payload["key_path"] = str(key_path)
     target = journal_dir / _JOURNAL_NAME
     fd, staged = tempfile.mkstemp(dir=str(journal_dir), prefix=".journal-")
     with os.fdopen(fd, "w", encoding="utf-8") as handle:
@@ -755,6 +827,61 @@ def _discard_journal(journal_dir):
     shutil.rmtree(journal_dir, ignore_errors=True)
 
 
+_STALE_WORK_PREFIXES = (
+    "helyosfer-restore-",
+    "helyosfer-rotate-",
+    "helyosfer-backup-",
+    "helyosfer-verify-",
+)
+
+
+def _sweep_stale_work_directories(folder):
+    """Removes temporary work folders a killed process left behind.
+
+    They can hold a staged database and, from older releases, a raw key.
+    Startup runs before anything else opens the profile, and only one
+    instance runs at a time, so no live operation owns them.
+    """
+    try:
+        entries = list(Path(folder).iterdir())
+    except OSError:
+        return
+    for entry in entries:
+        if entry.is_dir() and entry.name.startswith(_STALE_WORK_PREFIXES):
+            shutil.rmtree(entry, ignore_errors=True)
+
+
+def _rollback_key(payload, journal_dir, key_provider):
+    """Puts the pre-restore key back after an interrupted restore.
+
+    Without this, a crash after the key swap brought back the OLD database
+    next to the backup's key, and the integrity gate then refused to open
+    the profile at all. Journals from before the escrow existed carry no
+    `had_key` and are left as they were.
+    """
+    if "had_key" not in payload:
+        return
+    provider = _key_provider(payload.get("key_path"), key_provider)
+    slot = escrow_slot(provider, journal_dir)
+    current = provider.load_key()
+    if payload["had_key"]:
+        previous = slot.load_key() if slot is not None else None
+        if previous is None:
+            if current is None:
+                raise DataMigrationError(
+                    "Restore öncesi anahtar bulunamadı; profil elle "
+                    "incelenmeli."
+                )
+            return
+        if current is None:
+            provider.store_key(previous)
+        elif current != previous:
+            provider.replace_key(previous, expected_current=current)
+        clear_escrow_slot(slot)
+    elif current is not None:
+        provider.delete_key(expected_current=current)
+
+
 def recover_interrupted_restore(db_path=DB_NAME, *, key_provider=None,
                                 config_path=None):
     """Safely rolls back a half-finished restore at startup.
@@ -768,6 +895,7 @@ def recover_interrupted_restore(db_path=DB_NAME, *, key_provider=None,
     Looking at a corrupt journal and assuming "everything is fine" is worse
     than starting on a mixed profile.
     """
+    _sweep_stale_work_directories(Path(db_path).parent)
     journal_dir = _restore_journal_dir(db_path)
     journal_file = journal_dir / _JOURNAL_NAME
     if not journal_file.exists():
@@ -807,6 +935,13 @@ def recover_interrupted_restore(db_path=DB_NAME, *, key_provider=None,
 
 
         _quarantine_stale_savings_json(savings_json)
+        if "had_key" in payload:
+            clear_escrow_slot(
+                escrow_slot(
+                    _key_provider(payload.get("key_path"), key_provider),
+                    journal_dir,
+                )
+            )
         _discard_journal(journal_dir)      # idempotent: rmtree(ignore_errors)
         return {
             "recovered": True,
@@ -820,6 +955,7 @@ def recover_interrupted_restore(db_path=DB_NAME, *, key_provider=None,
         if db_path.exists():
             db_path.unlink()
         os.replace(old_db, db_path)
+    _rollback_key(payload, journal_dir, key_provider)
     _rollback_config(config, old_config, had_config)
     _rollback_savings_json(savings_json, old_savings, had_savings_json)
     _discard_journal(journal_dir)
@@ -874,47 +1010,52 @@ def restore_backup(
             )
 
         staged_db = temp / "finance.db"
-        staged_key = temp / "encryption.key"
-        staged_key.write_bytes(verification["key"])
-        os.chmod(staged_key, 0o600)
-
+        # The incoming key stays in memory. Writing it next to the database,
+        # even for a moment, left the raw key on disk whenever the process
+        # was killed before the temporary directory was removed.
+        incoming_key = verification["key"]
 
         journal_dir = _restore_journal_dir(db_path)
         old_db = journal_dir / "old-finance.db"
         old_config = journal_dir / "old-config.json"
         old_savings = journal_dir / "old-savings_goals.json"
         savings_json = _savings_json_path(db_path)
+        # Assigned before the try: the rollback below reads them, and an
+        # early failure used to reach it with them unset.
+        had_config = config is not None and config.exists()
+        had_savings_json = savings_json.exists()
+        had_key = current_key is not None
+        db_moved = False
+        key_slot = escrow_slot(provider, journal_dir)
         try:
             journal_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
-
-
-            had_config = config is not None and config.exists()
             if config is not None and had_config:
                 shutil.copy2(config, old_config)
-
-
-            had_savings_json = savings_json.exists()
             if had_savings_json:
                 shutil.copy2(savings_json, old_savings)
+            if had_key and key_slot is not None:
+                clear_escrow_slot(key_slot)
+                key_slot.store_key(current_key)
             _write_journal(journal_dir, "STAGED", db_path, config, had_config,
-                           had_savings_json)
+                           had_savings_json, had_key=had_key,
+                           key_path=key_path)
 
             if db_path.exists():
                 os.replace(db_path, old_db)
+                db_moved = True
             _write_journal(
                 journal_dir, "ROLLBACK_GENERATION_READY", db_path, config,
-                had_config, had_savings_json,
+                had_config, had_savings_json, had_key=had_key, key_path=key_path,
             )
             if _failure_hook:
                 _failure_hook("after_old_files_staged")
             os.replace(staged_db, db_path)
             _write_journal(
                 journal_dir, "DB_REPLACED", db_path, config,
-                had_config, had_savings_json,
+                had_config, had_savings_json, had_key=had_key, key_path=key_path,
             )
             if _failure_hook:
                 _failure_hook("after_database_replaced")
-            incoming_key = staged_key.read_bytes()
             if current_key is None:
                 provider.store_key(incoming_key)
             else:
@@ -923,16 +1064,17 @@ def restore_backup(
                 )
             _write_journal(
                 journal_dir, "KEY_REPLACED", db_path, config,
-                had_config, had_savings_json,
+                had_config, had_savings_json, had_key=had_key, key_path=key_path,
             )
             if _failure_hook:
                 _failure_hook("after_key_replaced")
-            if config and verification["config"] is not None:
+            incoming_config = _config_for_restore(verification, config)
+            if config and incoming_config is not None:
                 config.parent.mkdir(parents=True, exist_ok=True)
-                config.write_bytes(verification["config"])
+                config.write_bytes(incoming_config)
             _write_journal(
                 journal_dir, "CONFIG_REPLACED", db_path, config,
-                had_config, had_savings_json,
+                had_config, had_savings_json, had_key=had_key, key_path=key_path,
             )
             if _failure_hook:
                 _failure_hook("after_config_replaced")
@@ -941,9 +1083,12 @@ def restore_backup(
             if _failure_hook:
                 _failure_hook("after_post_verification")
         except Exception as exc:
-            if db_path.exists():
-                db_path.unlink()
-            if old_db.exists():
+            # Only touch the live database if it was actually moved aside.
+            # Before that point db_path IS the user's data; deleting it here
+            # is what turned a locked config file into total data loss.
+            if db_moved and old_db.exists():
+                if db_path.exists():
+                    db_path.unlink()
                 os.replace(old_db, db_path)
             restored_key = provider.load_key()
             if (
@@ -956,8 +1101,7 @@ def restore_backup(
                 )
             elif current_key is None and restored_key is not None:
                 provider.delete_key(expected_current=restored_key)
-
-
+            clear_escrow_slot(key_slot)
             _rollback_config(config, old_config, had_config)
             _rollback_savings_json(savings_json, old_savings, had_savings_json)
             _discard_journal(journal_dir)
@@ -968,13 +1112,13 @@ def restore_backup(
 
         _write_journal(
             journal_dir, "VERIFIED", db_path, config,
-            had_config, had_savings_json,
+            had_config, had_savings_json, had_key=had_key, key_path=key_path,
         )
         if _failure_hook:
             _failure_hook("before_committed_marker")
         _write_journal(
             journal_dir, "COMMITTED", db_path, config,
-            had_config, had_savings_json,
+            had_config, had_savings_json, had_key=had_key, key_path=key_path,
         )
         if _failure_hook:
             _failure_hook("after_committed_marker")
@@ -985,6 +1129,7 @@ def restore_backup(
             _failure_hook("after_savings_json_quarantined")
 
 
+        clear_escrow_slot(key_slot)
         _discard_journal(journal_dir)
 
     from utils.crypto import _get_aead_key

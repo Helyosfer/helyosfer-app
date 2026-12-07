@@ -475,3 +475,55 @@ def _validate_key(key):
         raise KeyUnavailableError(
             f"Anahtar bozuk: {length} byte (beklenen {_KEY_LEN})."
         )
+
+
+def escrow_slot(provider, directory, name="old-key"):
+    """A second key store of the SAME kind as `provider`, for keeping the
+    previous key while a restore or rotation is in flight.
+
+    The previous key must survive a crash between "key replaced" and "done",
+    or startup recovery would put back the old database next to the NEW key
+    and the profile could not be opened. Writing the raw key to a file would
+    undo DPAPI or keyring protection, so the slot uses the same protection as
+    the live key:
+
+    - DPAPI: a DPAPI blob inside `directory`;
+    - keyring: a second keyring entry under a distinct user name;
+    - owner-only file: an owner-only file inside `directory` (the live key is
+      already stored the same way on such a system).
+
+    Returns None for a provider type it does not know; callers then fall back
+    to the previous behaviour.
+    """
+    if isinstance(provider, MigratingKeyProvider):
+        inner = provider.primary or provider.fallback
+        return escrow_slot(inner, directory, name)
+    if isinstance(provider, DpapiKeyProvider):
+        return DpapiKeyProvider(
+            os.path.join(str(directory), name + ".dpapi"),
+            protector=provider._protector,
+        )
+    if isinstance(provider, KeyringKeyProvider):
+        return KeyringKeyProvider(
+            service=provider.service,
+            username=provider.username + "-" + name,
+            keyring_module=provider._keyring,
+        )
+    if isinstance(provider, FileKeyProvider):
+        return FileKeyProvider(os.path.join(str(directory), name))
+    return None
+
+
+def clear_escrow_slot(slot):
+    """Removes whatever key the slot holds; a missing key is not an error."""
+    if slot is None:
+        return
+    try:
+        key = slot.load_key()
+    except KeyUnavailableError:
+        key = None
+    if key is not None:
+        try:
+            slot.delete_key(expected_current=key)
+        except (KeyUnavailableError, OSError):
+            pass

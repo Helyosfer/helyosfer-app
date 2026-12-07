@@ -231,8 +231,11 @@ class LoginThrottle:
         duration = LoginThrottle._lockout_duration(failed_attempts)
         if duration == 0 or last_failed_at is None:
             return 0.0
-        elapsed = now - float(last_failed_at)
-        return max(0.0, duration - elapsed)
+        # A failure recorded while the clock ran ahead (and was then put
+        # right) gives a negative elapsed time; without the clamp the wait
+        # grew past the longest lockout there is.
+        elapsed = max(0.0, now - float(last_failed_at))
+        return min(float(duration), max(0.0, duration - elapsed))
 
     @staticmethod
     def is_locked(state, now=None):
