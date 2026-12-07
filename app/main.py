@@ -100,6 +100,7 @@ def prepare_profile(config_path: str):
 
     _warm_crypto_key()
     migrate_legacy_database_location()
+    _snapshot_before_upgrade()
     try:
         initialize_database()
     except SchemaTooNewError as exc:
@@ -117,6 +118,22 @@ def prepare_profile(config_path: str):
         return DATA_INTEGRITY_TITLE, DATA_INTEGRITY_MESSAGE
     _migrate_legacy_encryption()
     return None
+
+
+def _snapshot_before_upgrade() -> None:
+    """A copy of the database before this build upgrades its schema."""
+    import sqlite3
+
+    from database.db import DB_NAME
+    from database.init_db import SCHEMA_VERSION
+    from services.auto_backup_service import snapshot_before_upgrade
+    from utils.logging_config import get_logger
+
+    try:
+        snapshot_before_upgrade(DB_NAME, SCHEMA_VERSION)
+    except (OSError, sqlite3.Error):
+        # The upgrade itself is transactional; the copy is an extra.
+        get_logger().exception("Yükseltme öncesi kopya alınamadı")
 
 
 def _migrate_legacy_encryption() -> None:
@@ -242,6 +259,24 @@ def build(app: QGuiApplication):
         day_watch.start()
 
         settings = SettingsController(auth_service, store, tasks, app)
+        settings.preferences = preferences
+
+        def scheduled_backup():
+            from services.auto_backup_service import run_if_due
+
+            tasks.submit(
+                "scheduled-backup", lambda _cancel: run_if_due(store),
+                on_success=lambda path: (
+                    settings.refreshCopies(), preferences.changed.emit()
+                ) if path else None,
+                on_error=lambda error: get_logger().exception(
+                    "Zamanlanmış yedek alınamadı.",
+                    exc_info=(type(error), error, error.__traceback__),
+                ),
+            )
+
+        auth.signedIn.connect(scheduled_backup)
+        controller.dayChanged.connect(scheduled_backup)
         settings.dataChanged.connect(refresh_all)
         settings.passwordChanged.connect(auth.logout)
         settings.wiped.connect(auth.start)
@@ -254,6 +289,15 @@ def build(app: QGuiApplication):
         ))
         # Text the controllers hold was built in the old language.
         controller.languageChanged.connect(refresh_all)
+    from app.recovery import RecoveryController
+
+    recovery = RecoveryController(app)
+    recovery.imported.connect(lambda: controller.halt(
+        say("Recovery key accepted"),
+        say("This device can open your records again."),
+        say("Close Helyosfer and open it again to continue."),
+    ))
+    context.setContextProperty("recovery", recovery)
     context.setContextProperty("prefs", preferences)
     context.setContextProperty("auth", auth)
     context.setContextProperty("dashboard", dashboard)

@@ -932,4 +932,80 @@ TEXT = {
         "Gizle",
     "Caps Lock is on":
         "Caps Lock açık",
+
+    # -- backups and recovery ----------------------------------------------
+    "Use a recovery key":
+        "Kurtarma anahtarı kullan",
+    "Choose your recovery key":
+        "Kurtarma anahtarınızı seçin",
+    "Helyosfer recovery key":
+        "Helyosfer kurtarma anahtarı",
+    "Use this recovery key?":
+        "Bu kurtarma anahtarı kullanılsın mı?",
+    "Its password is the one chosen when it was saved.":
+        "Şifresi, anahtar kaydedilirken seçilen şifredir.",
+    "Use it":
+        "Kullan",
+    "Scheduled backups":
+        "Zamanlanmış yedekler",
+    "Off. Turn on to have a backup taken by itself, into a folder you choose, keeping the newest ones.":
+        "Kapalı. Açarsanız yedek, seçtiğiniz klasöre kendiliğinden alınır ve en yenileri saklanır.",
+    "%1, into %2, keeping the newest %3. Last one: %4.":
+        "%1, %2 klasörüne; en yeni %3 yedek saklanır. Sonuncusu: %4.",
+    "Back up now":
+        "Şimdi yedekle",
+    "Set up":
+        "Kur",
+    "Recovery key":
+        "Kurtarma anahtarı",
+    "A small file that opens your records if Windows is reinstalled or you move to a new computer without a backup. Keep it away from this computer.":
+        "Windows yeniden kurulursa ya da yedeksiz yeni bir bilgisayara geçerseniz kayıtlarınızı açan küçük bir dosya. Bu bilgisayardan ayrı bir yerde saklayın.",
+    "Save recovery key":
+        "Kurtarma anahtarını kaydet",
+    "Copies kept by Helyosfer":
+        "Helyosfer'in tuttuğu kopyalar",
+    "None yet. Helyosfer keeps a copy before a restore, before an update and on each scheduled backup.":
+        "Henüz yok. Helyosfer geri yüklemeden ve güncellemeden önce, ayrıca her zamanlanmış yedekte bir kopya tutar.",
+    "Made by Helyosfer before a restore, before an update, and on schedule. Newest first.":
+        "Helyosfer'in geri yüklemeden ve güncellemeden önce ve zamanlanmış olarak aldığı kopyalar. En yenisi üstte.",
+    "Choose how often, where, and a backup password. The password is kept on this device so later backups need no typing; write it down, as restoring on another computer needs it.":
+        "Ne sıklıkla, nereye alınacağını ve bir yedek şifresi seçin. Sonraki yedekler için tekrar yazmanız gerekmesin diye şifre bu cihazda saklanır; başka bir bilgisayarda geri yüklemek için gerekeceğinden bir yere not edin.",
+    "How often":
+        "Sıklık",
+    "Keep the newest":
+        "Saklanacak yedek sayısı",
+    "Choose folder":
+        "Klasör seç",
+    "Choose a password for the recovery key file. Without both, it cannot be used; keep them apart from this computer.":
+        "Kurtarma anahtarı dosyası için bir şifre seçin. İkisi bir arada olmadan kullanılamaz; ikisini de bu bilgisayardan ayrı saklayın.",
+    "Password (at least 12 characters)":
+        "Şifre (en az 12 karakter)",
+    "Go back to this copy?":
+        "Bu kopyaya dönülsün mü?",
+    "The records are replaced with the copy taken before the update; the current ones are kept as another copy. Helyosfer then closes so it can start again.":
+        "Kayıtlar güncellemeden önce alınan kopyayla değiştirilir; mevcut kayıtlar ayrı bir kopya olarak saklanır. Ardından Helyosfer yeniden başlayabilmek için kapanır.",
+    "Recovery key accepted":
+        "Kurtarma anahtarı kabul edildi",
+    "This device can open your records again.":
+        "Bu cihaz kayıtlarınızı yeniden açabiliyor.",
+    "This recovery key could not be used. Check its password and that it belongs to these records.":
+        "Bu kurtarma anahtarı kullanılamadı. Şifresini ve bu kayıtlara ait olduğunu kontrol edin.",
+    "Scheduled backup":
+        "Zamanlanmış yedek",
+    "Before a restore":
+        "Geri yüklemeden önce",
+    "Before an update":
+        "Güncellemeden önce",
+    "Scheduled backups are on. The first one is in {0}. Keep the backup password safe: it is needed to restore on another computer.":
+        "Zamanlanmış yedekler açık. İlki {0} klasöründe. Yedek şifresini güvende tutun: başka bir bilgisayarda geri yüklemek için gerekir.",
+    "Scheduled backups are off. The backups already made are kept.":
+        "Zamanlanmış yedekler kapalı. Alınmış yedekler duruyor.",
+    "Backup saved to {0}.":
+        "Yedek {0} olarak kaydedildi.",
+    "Choose how often to back up.":
+        "Ne sıklıkla yedekleneceğini seçin.",
+    "Turn on scheduled backups first.":
+        "Önce zamanlanmış yedekleri açın.",
+    "Recovery key saved to {0}. With it and its password your records can be opened even if Windows is reinstalled.":
+        "Kurtarma anahtarı {0} olarak kaydedildi. Bu dosya ve şifresiyle, Windows yeniden kurulsa bile kayıtlarınız açılabilir.",
 }

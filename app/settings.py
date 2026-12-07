@@ -15,6 +15,7 @@ from services.background_task_manager import BackgroundTaskManager
 from utils.logging_config import get_logger
 
 BACKUP_SUFFIX = ".helyosfer-backup"
+RECOVERY_SUFFIX = ".helyosfer-key"
 CONTACT_EMAIL = "cakirgozmehmetc@proton.me"
 PROJECT_URL = "github.com/Helyosfer/helyosfer-app"
 _CONFIRMATION = later("DELETE")
@@ -183,6 +184,161 @@ class SettingsController(_Mutating):
                 ) from error
 
         self._run(work, lambda _result: self.restored.emit())
+
+    # -- scheduled backups ---------------------------------------------------------
+    copiesChanged = Signal()
+    preferences = None  # the PreferencesController, set by main.build
+
+    @Property(bool, notify=noticeChanged)
+    def autoBackupReady(self):
+        """True when a backup password is kept for scheduled backups."""
+        from services.auto_backup_service import load_passphrase
+
+        try:
+            return load_passphrase() is not None
+        except (OSError, ValueError):
+            return False
+
+    @Property(str, constant=True)
+    def defaultBackupFolder(self):
+        from services.auto_backup_service import default_folder
+
+        return default_folder()
+
+    @Slot(str, str, int, str, str)
+    def enableAutoBackup(self, interval, folder_url, keep, passphrase, confirmation):
+        def work():
+            from services.auto_backup_service import (
+                default_folder, store_passphrase, take_backup,
+            )
+
+            if interval == "off":
+                raise FormError(say("Choose how often to back up."))
+            if len(passphrase) < 12:
+                raise FormError(say("The backup password must be at least 12 characters."))
+            if passphrase != confirmation:
+                raise FormError(say("The two backup passwords do not match."))
+            folder = local_path(folder_url) if folder_url else default_folder()
+            store_passphrase(passphrase)
+            # The first one is taken now, so a wrong folder shows at once.
+            path = take_backup(folder, passphrase, keep=max(1, int(keep)),
+                               config_path=self._store.path)
+            return folder, path
+
+        def done(result):
+            import datetime
+
+            folder, _path = result
+            if self.preferences is not None:
+                self.preferences.set_backup(
+                    backup_interval=interval, backup_folder=folder,
+                    backup_keep=max(1, min(50, int(keep))),
+                    last_backup_at=datetime.datetime.now().isoformat(timespec="seconds"),
+                )
+            self._set_notice(say(
+                "Scheduled backups are on. The first one is in {0}. Keep the "
+                "backup password safe: it is needed to restore on another computer.",
+                folder))
+            self.copiesChanged.emit()
+
+        self._run(work, done, UNWRITABLE)
+
+    @Slot()
+    def disableAutoBackup(self):
+        def work():
+            from services.auto_backup_service import forget_passphrase
+
+            forget_passphrase()
+
+        def done(_result):
+            if self.preferences is not None:
+                self.preferences.set_backup(backup_interval="off")
+            self._set_notice(say("Scheduled backups are off. The backups already made are kept."))
+
+        self._run(work, done)
+
+    @Slot()
+    def backupNow(self):
+        def work():
+            from services.auto_backup_service import load_passphrase, take_backup
+            from utils import preferences
+
+            passphrase = load_passphrase()
+            if passphrase is None:
+                raise FormError(say("Turn on scheduled backups first."))
+            prefs = preferences.current()
+            return take_backup(prefs.backup_folder, passphrase,
+                               keep=prefs.backup_keep, config_path=self._store.path)
+
+        def done(path):
+            import datetime
+
+            if self.preferences is not None:
+                self.preferences.set_backup(
+                    last_backup_at=datetime.datetime.now().isoformat(timespec="seconds"))
+            self._set_notice(say("Backup saved to {0}.", os.path.basename(path)))
+            self.copiesChanged.emit()
+
+        self._run(work, done, UNWRITABLE)
+
+    @Property("QVariantList", notify=copiesChanged)
+    def keptCopies(self):
+        """The copies Helyosfer keeps by itself, newest first."""
+        from services.auto_backup_service import kept_copies
+        from utils import preferences
+
+        labels = {
+            "auto": say("Scheduled backup"),
+            "pre-restore": say("Before a restore"),
+            "pre-upgrade": say("Before an update"),
+        }
+        try:
+            copies = kept_copies(preferences.current().backup_folder)
+        except OSError:
+            return []
+        return [
+            {
+                "path": copy["path"], "kind": copy["kind"],
+                "label": labels[copy["kind"]],
+                "when": copy["modified"].strftime("%d.%m.%Y %H:%M"),
+                "size": f"{copy['size'] / 1024 / 1024:.1f} MB".replace(".", ","),
+                "needsPassword": copy["kind"] != "pre-upgrade",
+            }
+            for copy in copies[:20]
+        ]
+
+    @Slot()
+    def refreshCopies(self):
+        self.copiesChanged.emit()
+
+    @Slot(str)
+    def restoreDatabaseCopy(self, path):
+        """Puts a copy taken before an update back in place of the database."""
+        def work():
+            from services.auto_backup_service import restore_database_copy
+
+            restore_database_copy(path)
+
+        self._run(work, lambda _result: self.restored.emit())
+
+    # -- recovery package ------------------------------------------------------------
+    @Slot(str, str, str)
+    def exportRecoveryPackage(self, url, passphrase, confirmation):
+        def work():
+            from services.key_recovery_service import export_recovery_package
+            from utils.crypto import active_key_provider
+
+            if len(passphrase) < 12:
+                raise FormError(say("The backup password must be at least 12 characters."))
+            if passphrase != confirmation:
+                raise FormError(say("The two backup passwords do not match."))
+            return export_recovery_package(
+                local_path(url, RECOVERY_SUFFIX), passphrase, active_key_provider())
+
+        self._run(work, lambda path: self._set_notice(say(
+            "Recovery key saved to {0}. With it and its password your records "
+            "can be opened even if Windows is reinstalled.", os.path.basename(path))
+        ), UNWRITABLE)
 
     # -- CSV -----------------------------------------------------------------
     @Slot(str)

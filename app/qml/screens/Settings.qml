@@ -350,6 +350,63 @@ Item {
                         onClicked: restoreFile.open()
                     }
                 }
+                SettingRow {
+                    title: qsTr("Scheduled backups")
+                    detail: prefs.backupInterval === "off" || !settings.autoBackupReady
+                        ? qsTr("Off. Turn on to have a backup taken by itself, into a folder you choose, keeping the newest ones.")
+                        : qsTr("%1, into %2, keeping the newest %3. Last one: %4.")
+                            .arg(prefs.backupIntervals.filter(function (o) { return o.key === prefs.backupInterval })[0].label)
+                            .arg(prefs.backupFolder).arg(prefs.backupKeep)
+                            .arg(prefs.lastBackup.length ? prefs.lastBackup.replace("T", " ") : "—")
+                    PrimaryButton {
+                        compact: true; quiet: true
+                        visible: prefs.backupInterval !== "off" && settings.autoBackupReady
+                        text: qsTr("Back up now")
+                        enabled: !settings.busy
+                        onClicked: settings.backupNow()
+                    }
+                    PrimaryButton {
+                        compact: true; quiet: true
+                        text: prefs.backupInterval !== "off" && settings.autoBackupReady
+                            ? qsTr("Turn off") : qsTr("Set up")
+                        enabled: !settings.busy
+                        onClicked: prefs.backupInterval !== "off" && settings.autoBackupReady
+                            ? settings.disableAutoBackup() : autoBackupDialog.openFresh()
+                    }
+                }
+                SettingRow {
+                    title: qsTr("Recovery key")
+                    detail: qsTr("A small file that opens your records if Windows is reinstalled or you move to a new computer without a backup. Keep it away from this computer.")
+                    PrimaryButton {
+                        compact: true; quiet: true
+                        text: qsTr("Save recovery key")
+                        enabled: !settings.busy
+                        onClicked: recoveryDialog.openFresh()
+                    }
+                }
+                SettingRow {
+                    title: qsTr("Copies kept by Helyosfer")
+                    detail: settings.keptCopies.length === 0
+                        ? qsTr("None yet. Helyosfer keeps a copy before a restore, before an update and on each scheduled backup.")
+                        : qsTr("Made by Helyosfer before a restore, before an update, and on schedule. Newest first.")
+                    Component.onCompleted: settings.refreshCopies()
+                }
+                Repeater {
+                    model: settings.keptCopies
+                    SettingRow {
+                        required property var modelData
+                        title: modelData.label + "  ·  " + modelData.when
+                        detail: modelData.path + "  ·  " + modelData.size
+                        PrimaryButton {
+                            compact: true; quiet: true
+                            text: qsTr("Restore")
+                            enabled: !settings.busy
+                            onClicked: modelData.needsPassword
+                                ? restorePrompt.openFor({ file: modelData.path }, "")
+                                : copyPrompt.openFor({ file: modelData.path }, "")
+                        }
+                    }
+                }
             }
 
             Section {
@@ -651,6 +708,159 @@ Item {
                 onClicked: backupFile.open()
             }
         ]
+    }
+
+    Sheet {
+        id: autoBackupDialog
+        objectName: "autoBackupDialog"
+        title: qsTr("Scheduled backups")
+        subtitle: qsTr("Choose how often, where, and a backup password. The password is kept on this device so later backups need no typing; write it down, as restoring on another computer needs it.")
+        property string folder: ""
+
+        function openFresh() {
+            autoPhrase.text = ""; autoPhraseAgain.text = ""
+            folder = prefs.backupFolder.length ? prefs.backupFolder : settings.defaultBackupFolder
+            interval.select(prefs.backupInterval === "off" ? "weekly" : prefs.backupInterval)
+            keep.text = prefs.backupKeep
+            settings.clearMessage()
+            open()
+        }
+
+        Connections {
+            target: settings
+            function onSaved() { if (autoBackupDialog.visible) autoBackupDialog.close() }
+        }
+
+        Row {
+            width: parent.width
+            spacing: 12
+            Choice {
+                id: interval
+                width: (parent.width - 12) * 0.6
+                label: qsTr("How often")
+                model: prefs.backupIntervals.filter(function (o) { return o.key !== "off" })
+            }
+            Field {
+                id: keep
+                width: (parent.width - 12) * 0.4
+                label: qsTr("Keep the newest")
+                placeholder: "5"
+            }
+        }
+        Row {
+            width: parent.width
+            spacing: 12
+            Text {
+                width: parent.width - chooseFolder.width - 12
+                anchors.verticalCenter: parent.verticalCenter
+                text: autoBackupDialog.folder
+                color: Theme.muted
+                font.family: Theme.uiFont
+                font.pixelSize: Theme.size(12)
+                elide: Text.ElideMiddle
+            }
+            PrimaryButton {
+                id: chooseFolder
+                compact: true; quiet: true
+                text: qsTr("Choose folder")
+                onClicked: backupFolderDialog.open()
+            }
+        }
+        Field {
+            id: autoPhrase
+            width: parent.width
+            label: qsTr("Backup password (at least 12 characters)")
+            echoMode: TextInput.Password
+            onAccepted: autoPhraseAgain.input.forceActiveFocus()
+        }
+        Field {
+            id: autoPhraseAgain
+            width: parent.width
+            label: qsTr("Repeat backup password")
+            echoMode: TextInput.Password
+        }
+        Notice { width: parent.width; text: settings.message }
+
+        footer: [
+            PrimaryButton { quiet: true; text: qsTr("Cancel"); onClicked: autoBackupDialog.close() },
+            PrimaryButton {
+                text: settings.busy ? qsTr("Creating…") : qsTr("Turn on")
+                enabled: !settings.busy && autoPhrase.text.length > 0
+                onClicked: settings.enableAutoBackup(
+                    interval.currentKey === undefined ? "weekly" : interval.currentKey,
+                    autoBackupDialog.folder, parseInt(keep.text) || 5,
+                    autoPhrase.text, autoPhraseAgain.text)
+            }
+        ]
+    }
+
+    FolderDialog {
+        id: backupFolderDialog
+        title: qsTr("Choose folder")
+        onAccepted: autoBackupDialog.folder = selectedFolder.toString().replace(/^file:\/\/\/?/, Qt.platform.os === "windows" ? "" : "/")
+    }
+
+    Sheet {
+        id: recoveryDialog
+        objectName: "recoveryDialog"
+        title: qsTr("Save recovery key")
+        subtitle: qsTr("Choose a password for the recovery key file. Without both, it cannot be used; keep them apart from this computer.")
+
+        function openFresh() {
+            recoveryPhrase.text = ""; recoveryPhraseAgain.text = ""
+            settings.clearMessage()
+            open()
+        }
+
+        Connections {
+            target: settings
+            function onSaved() { if (recoveryDialog.visible) recoveryDialog.close() }
+        }
+
+        Field {
+            id: recoveryPhrase
+            width: parent.width
+            label: qsTr("Password (at least 12 characters)")
+            echoMode: TextInput.Password
+            onAccepted: recoveryPhraseAgain.input.forceActiveFocus()
+        }
+        Field {
+            id: recoveryPhraseAgain
+            width: parent.width
+            label: qsTr("Repeat password")
+            echoMode: TextInput.Password
+        }
+        Notice { width: parent.width; text: settings.message }
+
+        footer: [
+            PrimaryButton { quiet: true; text: qsTr("Cancel"); onClicked: recoveryDialog.close() },
+            PrimaryButton {
+                text: settings.busy ? qsTr("Creating…") : qsTr("Choose where to save")
+                enabled: !settings.busy && recoveryPhrase.text.length > 0
+                onClicked: recoveryFile.open()
+            }
+        ]
+    }
+
+    FileDialog {
+        id: recoveryFile
+        title: qsTr("Save recovery key")
+        fileMode: FileDialog.SaveFile
+        nameFilters: [qsTr("Helyosfer recovery key") + " (*.helyosfer-key)"]
+        defaultSuffix: "helyosfer-key"
+        onAccepted: settings.exportRecoveryPackage(selectedFile, recoveryPhrase.text, recoveryPhraseAgain.text)
+    }
+
+    Prompt {
+        id: copyPrompt
+        objectName: "copyPrompt"
+        source: settings
+        asksText: false
+        title: qsTr("Go back to this copy?")
+        subtitle: qsTr("The records are replaced with the copy taken before the update; the current ones are kept as another copy. Helyosfer then closes so it can start again.")
+        danger: true
+        confirmText: qsTr("Restore")
+        onSubmitted: function (_text) { settings.restoreDatabaseCopy(subject.file) }
     }
 
     FileDialog {
