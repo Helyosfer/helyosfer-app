@@ -38,11 +38,10 @@ Column {
                 width: parent.width
                 spacing: 12
 
-                Field {
+                DateField {
                     id: date
                     width: 200
                     label: qsTr("Date")
-                    placeholder: qsTr("DD.MM.YYYY")
                     onAccepted: history.lookUp(text)
                 }
                 Item {

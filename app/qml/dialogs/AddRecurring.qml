@@ -104,11 +104,10 @@ Sheet {
             label: qsTr("Repeats")
             model: recurring.frequencies
         }
-        Field {
+        DateField {
             id: firstDue
             width: (parent.width - 12) * 0.4
             label: qsTr("Next due")
-            placeholder: qsTr("DD.MM.YYYY")
             onAccepted: root.submit()
         }
     }

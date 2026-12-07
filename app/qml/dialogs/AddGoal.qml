@@ -44,11 +44,10 @@ Sheet {
             money: true
             onAccepted: root.submit()
         }
-        Field {
+        DateField {
             id: date
             width: (parent.width - 12) * 0.45
             label: qsTr("Target date (optional)")
-            placeholder: qsTr("DD.MM.YYYY")
             onAccepted: root.submit()
         }
     }

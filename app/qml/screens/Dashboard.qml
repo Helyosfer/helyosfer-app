@@ -22,6 +22,12 @@ Flickable {
 
     Component.onCompleted: dashboard.refresh()
 
+    function quickSubmit() {
+        if (quickAddBox.text.trim().length === 0) return
+        transactions.quickAddAs(quickAddBox.text, -1,
+            quickCategory.currentKey === undefined ? "" : quickCategory.currentKey)
+    }
+
     Column {
         id: page
         x: 28
@@ -68,11 +74,8 @@ Flickable {
                 width: parent.width - quickAddBtn.width - 12
                 placeholder: qsTr("Quick add (e.g. 250 Groceries or +5000 Salary)   Enter")
                 input.enabled: !transactions.busy
-                onAccepted: {
-                    if (text.trim().length > 0) {
-                        transactions.quickAdd(text, -1)
-                    }
-                }
+                onAccepted: root.quickSubmit()
+                onTextChanged: quickCategory.select(undefined)
                 Keys.onEscapePressed: text = ""
             }
             PrimaryButton {
@@ -80,13 +83,45 @@ Flickable {
                 quiet: true
                 text: qsTr("Add")
                 enabled: !transactions.busy && quickAddBox.text.trim().length > 0
-                onClicked: transactions.quickAdd(quickAddBox.text, -1)
+                onClicked: root.quickSubmit()
             }
             Connections {
                 target: transactions
                 function onSaved() {
                     if (quickAddBox.text.length > 0) quickAddBox.text = ""
                 }
+            }
+        }
+
+        // What Enter will record, before it is recorded. The category can be
+        // changed here; date words ("dün", "yesterday", "05.11") and an
+        // account's name in the line are understood.
+        Row {
+            objectName: "quickPreview"
+            width: parent.width
+            spacing: 12
+            visible: quickAddBox.text.trim().length > 0
+            readonly property var preview: transactions.quickPreview(quickAddBox.text)
+
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: parent.preview.ok
+                    ? parent.preview.amount + "  ·  " + parent.preview.account + "  ·  " + parent.preview.date
+                    : parent.preview.problem
+                color: parent.preview.ok
+                    ? (parent.preview.kind === "income" ? Theme.up : Theme.text)
+                    : Theme.muted
+                font.family: Theme.uiFont
+                font.pixelSize: Theme.size(13)
+            }
+            Choice {
+                id: quickCategory
+                objectName: "quickCategory"
+                width: 220
+                visible: parent.preview.ok === true
+                placeholder: parent.preview.ok ? parent.preview.label : ""
+                model: (transactions.categoryRevision,
+                        transactions.categories(parent.preview.kind || "expense"))
             }
         }
 
