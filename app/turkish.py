@@ -101,6 +101,7 @@ TEXT = {
     "yearly return": "yıllık getiri",
     "Enter the {0}.": "Lütfen {0} girin.",
     "The {0} is too large.": "Girilen {0} çok büyük.",
+    "The {0} must be greater than 0.": "Girilen {0} 0'dan büyük olmalı.",
     "That date is too far in the past.": "Bu tarih çok eskide kalıyor.",
     "{0} past payments will be recorded as soon as this is saved.":
         "Kaydeder kaydetmez geçmişe ait {0} ödeme işlenecek.",

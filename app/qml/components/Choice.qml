@@ -47,6 +47,7 @@ Column {
         textRole: "label"
         currentIndex: -1
         onActivated: root.wanted = root.currentKey
+        Accessible.name: root.label.length > 0 ? root.label : root.placeholder
         onModelChanged: root.restore()
         font.family: Theme.uiFont
         font.pixelSize: 14
@@ -74,7 +75,7 @@ Column {
             radius: Theme.controlRadius
             color: Theme.panel
             border.width: box.activeFocus || box.popup.visible ? 2 : 1
-            border.color: box.activeFocus || box.popup.visible ? Theme.accent : Theme.line
+            border.color: box.activeFocus || box.popup.visible ? Theme.accent : Theme.fieldLine
         }
 
         delegate: ItemDelegate {

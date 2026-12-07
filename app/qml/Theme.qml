@@ -10,10 +10,14 @@ QtObject {
     readonly property color raised: dark ? "#19222f" : "#f7f8fa"
     readonly property color line: dark ? "#263142" : "#d9dee6"
     readonly property color lineSoft: dark ? "#1c2634" : "#e8ebf0"
+    // The edge of something to type into: at least 3:1 against the panel,
+    // which `line` (a divider) is not.
+    readonly property color fieldLine: dark ? "#5e6c84" : "#8a96a8"
 
     readonly property color text: dark ? "#e9edf3" : "#121a26"
     readonly property color muted: dark ? "#93a0b4" : "#56637a"
-    readonly property color faint: dark ? "#64718a" : "#8490a5"
+    // At least 4.5:1 on every surface it is drawn on (WCAG AA for text).
+    readonly property color faint: dark ? "#808ca3" : "#616d85"
 
     readonly property color accent: dark ? "#9485f7" : "#5646d4"
     readonly property color accentSoft: dark ? "#2e9485f7" : "#1f5646d4"
@@ -30,6 +34,10 @@ QtObject {
     readonly property string displayFont: "Segoe UI"
     readonly property string dataFont: "Consolas"
     readonly property string iconFont: "Segoe MDL2 Assets"
+
+    // Text size the user chose (Settings > Appearance): 1, 1.15 or 1.3.
+    property real textScale: 1.0
+    function size(px) { return Math.round(px * textScale) }
 
     readonly property int radius: 8
     readonly property int controlRadius: 6

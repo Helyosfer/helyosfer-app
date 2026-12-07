@@ -17,7 +17,7 @@ Switch {
         color: control.checked ? Theme.accent : "transparent"
         Behavior on color { ColorAnimation { duration: Theme.fast } }
         border.width: control.visualFocus ? 2 : 1
-        border.color: control.visualFocus ? Theme.text : (control.checked ? Theme.accent : Theme.line)
+        border.color: control.visualFocus ? Theme.text : (control.checked ? Theme.accent : Theme.fieldLine)
 
         Rectangle {
             width: 14

@@ -671,6 +671,7 @@ EN = {
     "İşlem tutarı çok büyük.": "The amount is too large.",
     "Geçersiz tarih.": "The date could not be read.",
     "Transfer": "Transfer",
+    "İşlem tutarı 0'dan büyük olmalıdır.": "The amount must be greater than 0.",
     "Stopaj oranı 0 ile 100 arasında olmalıdır.": "The withholding rate must be between 0 and 100.",
     "Diğer Gider": "Other Expense", "Diğer Gelir": "Other Income",
     "Varlık Satışı": "Asset Sale", "Ev Kirası": "Rent", "Aidat": "Maintenance Fee",
