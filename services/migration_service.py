@@ -235,7 +235,7 @@ def export_all_to_csv(path=None):
         for r in cursor.fetchall():
             rows_out.append([
                 "varlik", r["purchase_date"] or "", r["asset_type"] or "", r["asset_code"] or "",
-                _dec(r["purchase_price"]), _dec(r["quantity"]), _dec(r["asset_name"]), "",
+                _dec(r["purchase_price"]), _dec(r["quantity"]), r["asset_name"] or "", "",
             ])
 
         cursor.execute(

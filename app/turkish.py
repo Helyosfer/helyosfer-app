@@ -133,6 +133,8 @@ TEXT = {
     # -- buttons and states -----------------------------------------------
     "Add": "Ekle",
     "Helyosfer is already open for this user.": "Helyosfer bu kullanıcı için zaten açık.",
+    "Helyosfer could not use its data folder. Check that the disk is not full and that the folder can be written to.":
+        "Helyosfer veri klasörünü kullanamadı. Diskin dolu olmadığını ve klasöre yazılabildiğini kontrol edin.",
     "Moved to savings automatically": "Birikime otomatik aktarılır",
     "Installment, taken automatically": "Taksit, otomatik alınır",
     "This is a debt payment. Its date can be changed. Removing it gives the "

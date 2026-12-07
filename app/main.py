@@ -33,7 +33,8 @@ QML_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "qml")
 
 def _acquire_instance_lock():
     from utils.single_instance import (
-        AlreadyRunningError, SingleInstanceLock, notify_already_running,
+        AlreadyRunningError, InstanceLockUnavailableError,
+        SingleInstanceLock, notify_already_running,
     )
 
     lock = SingleInstanceLock(os.path.join(data_dir(), "helyosfer.instance.lock"))
@@ -47,6 +48,15 @@ def _acquire_instance_lock():
         language.set_language(language.system_language())
         notify_already_running(say("Helyosfer is already open for this user."))
         raise SystemExit(2) from exc
+    except InstanceLockUnavailableError as exc:
+        from app import language
+
+        language.set_language(language.system_language())
+        notify_already_running(say(
+            "Helyosfer could not use its data folder. Check that the disk is "
+            "not full and that the folder can be written to."
+        ))
+        raise SystemExit(3) from exc
     atexit.register(lock.release)
     return lock
 

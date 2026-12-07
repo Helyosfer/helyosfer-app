@@ -86,3 +86,38 @@ class ResetAllDataTest(AccountFixtureMixin, unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ResetLeavesNothingReadableTest(AccountFixtureMixin, unittest.TestCase):
+    """After "erase everything" the old records must not be in the file."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(self._tmp.cleanup)
+        self.db_path = os.path.join(self._tmp.name, "finance.db")
+        self._patch = mock.patch("database.db.DB_NAME", self.db_path)
+        self._patch.start()
+        self.addCleanup(self._patch.stop)
+        from database.init_db import initialize_database
+
+        initialize_database()
+        self.store = ConfigStore(os.path.join(self._tmp.name, "config.json"))
+
+    def test_an_erased_account_name_is_gone_from_the_file(self):
+        from services.reset_service import reset_all_data
+
+        marker = "ZzGizliHesapAdiZz"
+        self.create_test_account(name=marker, balance=10.0)
+        safety = os.path.join(
+            self._tmp.name, "pre-restore-20260101-000000.helyosfer-backup")
+        with open(safety, "wb") as handle:
+            handle.write(b"old profile")
+
+        reset_all_data(self.store)
+
+        for name in os.listdir(self._tmp.name):
+            path = os.path.join(self._tmp.name, name)
+            if os.path.isfile(path):
+                with open(path, "rb") as handle:
+                    self.assertNotIn(marker.encode(), handle.read(), name)
+        self.assertFalse(os.path.exists(safety))

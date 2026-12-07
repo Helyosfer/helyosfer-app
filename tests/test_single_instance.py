@@ -1,4 +1,5 @@
 import multiprocessing
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -97,3 +98,28 @@ class AlreadyOpenNoticeTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LockFailureIsNotReportedAsAlreadyOpenTest(unittest.TestCase):
+    def test_an_unwritable_folder_is_its_own_error(self):
+        import errno
+        import tempfile
+        from unittest import mock
+
+        from utils.single_instance import (
+            AlreadyRunningError, InstanceLockUnavailableError,
+            SingleInstanceLock,
+        )
+
+        with tempfile.TemporaryDirectory() as folder:
+            lock = SingleInstanceLock(os.path.join(folder, "x.lock"))
+            failure = OSError(errno.EROFS, "read-only file system")
+            with mock.patch("utils.single_instance.os.open",
+                            side_effect=failure):
+                with self.assertRaises(InstanceLockUnavailableError):
+                    lock.acquire()
+            contention = OSError(errno.EAGAIN, "busy")
+            with mock.patch.object(SingleInstanceLock, "_lock_sentinel",
+                                   side_effect=contention):
+                with self.assertRaises(AlreadyRunningError):
+                    lock.acquire()

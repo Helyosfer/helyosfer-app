@@ -1,5 +1,6 @@
 """Cross-platform, OS-released exclusive lock for one Helyosfer profile."""
 
+import errno
 import os
 import sys
 from pathlib import Path
@@ -12,6 +13,26 @@ _PID_FIELD_WIDTH = 32
 
 class AlreadyRunningError(RuntimeError):
     """Another process owns the same profile lock."""
+
+
+class InstanceLockUnavailableError(OSError):
+    """The lock file could not be created or locked for a reason other than
+    another instance holding it: a read-only folder, a full disk, access
+    denied by a security product. Reporting those as "already open" sent the
+    user looking for a window that did not exist.
+    """
+
+
+# What the two locking calls report when ANOTHER process holds the lock.
+_CONTENTION_ERRNOS = frozenset(
+    code for code in (
+        errno.EACCES,
+        errno.EAGAIN,
+        getattr(errno, "EWOULDBLOCK", None),
+        getattr(errno, "EDEADLK", None),
+        getattr(errno, "EDEADLOCK", None),
+    ) if code is not None
+)
 
 
 class SingleInstanceLock:
@@ -47,24 +68,34 @@ class SingleInstanceLock:
     def acquire(self):
         if self._stream is not None:
             return
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-
-
-        descriptor = os.open(self.path, os.O_RDWR | os.O_CREAT, 0o600)
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            descriptor = os.open(self.path, os.O_RDWR | os.O_CREAT, 0o600)
+        except OSError as exc:
+            raise InstanceLockUnavailableError(
+                exc.errno, "Kilit dosyası oluşturulamadı."
+            ) from exc
         stream = os.fdopen(descriptor, "r+b")
         try:
-
-
             stream.seek(0, os.SEEK_END)
             if stream.tell() == 0:
                 stream.write(_SENTINEL_BYTE)
                 stream.flush()
-
-            self._lock_sentinel(stream)
-        except (OSError, BlockingIOError) as exc:
+        except OSError as exc:
             stream.close()
-            raise AlreadyRunningError(
-                "Helyosfer bu kullanıcı profili için zaten çalışıyor."
+            raise InstanceLockUnavailableError(
+                exc.errno, "Kilit dosyasına yazılamadı."
+            ) from exc
+        try:
+            self._lock_sentinel(stream)
+        except OSError as exc:
+            stream.close()
+            if exc.errno in _CONTENTION_ERRNOS:
+                raise AlreadyRunningError(
+                    "Helyosfer bu kullanıcı profili için zaten çalışıyor."
+                ) from exc
+            raise InstanceLockUnavailableError(
+                exc.errno, "Profil kilidi alınamadı."
             ) from exc
 
 
