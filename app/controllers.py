@@ -44,6 +44,15 @@ def format_amount(value) -> str:
     return group_number(f"{abs(Decimal(value)):,.2f}")
 
 
+def mark_fresh(rows: list[dict], before: set | None) -> set:
+    """Marks the rows that were not on screen before with `fresh`, so the
+    interface can bring them in with a short arrival. `before` is None on the
+    first load: nothing is new then. Returns the ids now shown."""
+    for row in rows:
+        row["fresh"] = before is not None and row["id"] not in before
+    return {row["id"] for row in rows}
+
+
 def format_signed(value) -> str:
     sign = "−" if value < 0 else "+"
     return f"{sign}{format_amount(value)} ₺"
@@ -620,6 +629,8 @@ class DashboardController(QObject):
             change_text += f"  ·  {label}"
 
         net = metrics["period_net"]
+        recent = [self._row(item) for item in data["recent"]]
+        self._recent_ids = mark_fresh(recent, getattr(self, "_recent_ids", None))
         self._state = {
             "value": float(metrics["total_balance"]),
             "whole": ("−" if negative else "") + whole,
@@ -632,7 +643,7 @@ class DashboardController(QObject):
             "net_direction": (net > 0) - (net < 0),
             "series": [point["balance"] for point in data["series"]],
             "series_labels": [short_date(point["date"]) for point in data["series"]],
-            "recent": [self._row(item) for item in data["recent"]],
+            "recent": recent,
             "upcoming": [self._upcoming_row(item) for item in data["upcoming"]],
             "error": "",
             "budget": self._budget_card(data.get("budget")),

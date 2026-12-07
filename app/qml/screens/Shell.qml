@@ -260,6 +260,9 @@ Rectangle {
         onActed: transactions.undoRemove()
         onGone: transactions.forgetUndo()
     }
+    // A debt paid off, a goal reached: a moment of its own.
+    Celebration { id: celebration }
+
     Repeater {
         model: [accounts, debts, recurring, savings, assets, budget, categories]
         Item {
@@ -267,6 +270,7 @@ Rectangle {
             Connections {
                 target: modelData
                 function onSaved() { toast.show(qsTr("Done")) }
+                function onCelebrated(kind, name) { celebration.play(kind, name) }
             }
         }
     }

@@ -20,6 +20,7 @@ Rectangle {
         stay.interval = action.length ? 6000 : 1900
         leaving.stop()
         arriving.restart()
+        tick.play()
         stay.restart()
     }
 
@@ -43,12 +44,12 @@ Rectangle {
         anchors.centerIn: parent
         spacing: 9
 
-        Text {
+        Tick {
+            id: tick
             anchors.verticalCenter: parent.verticalCenter
-            text: ""
-            color: Theme.up
-            font.family: Theme.iconFont
-            font.pixelSize: Theme.size(13)
+            width: Theme.size(16)
+            height: width
+            tone: Theme.up
         }
         Text {
             id: label
