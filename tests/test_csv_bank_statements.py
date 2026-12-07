@@ -121,3 +121,29 @@ class ImportDoesNotInventSubscriptionsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PreviewAndMappingTest(ImportDoesNotInventSubscriptionsTest):
+    test_an_old_netflix_row_is_history_only = None
+    def test_the_preview_changes_nothing_and_counts_what_would_happen(self):
+        from services.account_service import AccountService
+        from services.migration_service import preview_csv
+
+        path = _write("Tarih;Açıklama;Tutar;Bakiye\n"
+                      "05.11.2026;MIGROS;-350,00;650,00\n"
+                      "06.11.2026;MAAS;52.000,00;52.650,00\n")
+        self.addCleanup(os.unlink, path)
+        result = preview_csv(path, self.account)
+        self.assertEqual(result["count"], 2)
+        self.assertEqual(result["net"], 51650.0)
+        self.assertEqual(result["headers"][3], "Bakiye")
+        self.assertEqual(AccountService.get_account(self.account)["balance"], 1000.0)
+
+    def test_a_chosen_column_replaces_the_detected_one(self):
+        from services.migration_service import import_transactions_from_csv
+
+        path = _write("Tarih;Açıklama;Tutar;Tutar2\n05.11.2026;X;-1,00;-99,00\n")
+        self.addCleanup(os.unlink, path)
+        imported, _skipped, net, _dup = import_transactions_from_csv(
+            path, self.account, mapping={"tutar": 3})
+        self.assertEqual((imported, net), (1, -99.0))

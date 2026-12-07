@@ -762,8 +762,6 @@ TEXT = {
         "Bir CSV dosyasındaki işlemleri hesaplarınızdan birine ekler. Okunamayan satırlar atlanır.",
     "Choose a CSV file": "Bir CSV dosyası seçin",
     "Import transactions": "İşlemleri içe aktar",
-    "Each row is added as a transaction with its original date and changes the account's balance.":
-        "Her satır kendi tarihiyle bir işlem olarak eklenir ve hesabın bakiyesini değiştirir.",
     "Choose the account the transactions belong to.": "İşlemlerin ait olduğu hesabı seçin.",
     "Imported {0} transactions": "{0} işlem içe aktarıldı",
     "This file could not be read. Choose a CSV file exported from Helyosfer.":
@@ -1064,4 +1062,22 @@ TEXT = {
         "çıkan {0} ₺",
     "The transactions could not be loaded.":
         "İşlemler yüklenemedi.",
+
+    # -- csv preview -------------------------------------------------------
+    "Each row is added as a transaction with its original date and changes the account's balance. Check the rows below before importing.":
+        "Her satır kendi tarihiyle bir işlem olarak eklenir ve hesabın bakiyesini değiştirir. İçe aktarmadan önce aşağıdaki satırları kontrol edin.",
+    "Date column":
+        "Tarih sütunu",
+    "Amount column":
+        "Tutar sütunu",
+    "Description column":
+        "Açıklama sütunu",
+    "Purchases are listed as positive amounts (a card statement)":
+        "Harcamalar pozitif tutar olarak listelenmiş (kart ekstresi)",
+    "already in the account":
+        "hesapta zaten var",
+    "Column {0}":
+        "{0}. sütun",
+    "{0} rows will be added, {1} are already in the account, {2} could not be read. Net effect: {3} ₺.":
+        "{0} satır eklenecek, {1} satır hesapta zaten var, {2} satır okunamadı. Net etki: {3} ₺.",
 }
