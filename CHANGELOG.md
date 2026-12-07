@@ -2,8 +2,11 @@
 
 ## [Unreleased]
 
-Fixes every finding of the 0.2.0 review and adds the customisation users
-asked for.
+## [0.3.0] - 2026-12-07
+
+Fixes every finding of the 0.2.0 review, adds the customisation users asked
+for, notifications for money moving, and animations for the moments that
+matter.
 
 ### Fixed
 
@@ -56,7 +59,7 @@ asked for.
 - Animations: new debts, goals and transactions arrive with a glow and a
   count-up; bars move on from where they stood; confetti when a debt is
   paid off or a goal is reached; the "Done" check draws itself. All of it
-  follows "Reduce motion".
+  follows the Animations setting.
 
 ## [0.2.0] - 2026-11-08
 

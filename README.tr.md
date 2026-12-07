@@ -23,7 +23,7 @@ var. Veriler bilgisayarınızdaki şifreli bir dosyada duruyor ve internete yaln
 hisse, altın ve döviz fiyatlarını almak için çıkıyor.
 
 > [!NOTE]
-> Güncel sürüm: **0.2.0**. Şimdiye kadar yalnızca ben kullandım, o da kısa bir
+> Güncel sürüm: **0.3.0**. Şimdiye kadar yalnızca ben kullandım, o da kısa bir
 > süre. İki bilgisayarda kurup denedim, testleri geçiyor, ama gözümden kaçan
 > şeyler mutlaka vardır. Önemli kayıtlarınız için ara sıra yedek alın
 > (Ayarlar → Yedek oluştur). Bir sorun görürseniz
@@ -58,6 +58,14 @@ hisse, altın ve döviz fiyatlarını almak için çıkıyor.
 - **Yatırımlar ayrıntılı.** Komisyon, ortalama maliyetle sembol başına tek
   satır, hedef fiyat alarmı, dolar bazında ve enflasyondan arındırılmış değer,
   fiyatların hangi saate ait olduğu.
+- **Bildirimler.** Kenar çubuğundaki zil; para geldiğinde, otomatik bir ödeme
+  çekildiğinde, büyük bir harcama yapıldığında ya da bir bütçe sınıra
+  yaklaştığında haber verir; isterseniz günlük ya da haftalık özet de gelir.
+  Yeni bildirimler Windows bildirimi olarak da görünür; tutarları gizlemek
+  mümkün. Helyosfer tepside çalışmaya devam edebilir ve Windows ile açılabilir.
+- **Biraz hareket.** Eklediğiniz borç ya da hedef kayarak gelir, tutarı sayarak
+  yükselir; ödeme yapınca çubuk ilerler; borç kapanınca ya da hedefe
+  ulaşınca konfeti patlar. Ayarlar → Animasyonlar hepsini kapatır.
 
 Tutarlar Türk lirası üzerinden. Arayüz Türkçe ve İngilizce; koyu ve açık tema,
 üç yazı boyutu ve sayı biçimi seçimi (1.234,56 ya da 1,234.56) var. Genel bakış
