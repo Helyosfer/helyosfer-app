@@ -549,12 +549,23 @@ Item {
                         }
                         Toggle {
                             id: essential
-                            anchors.right: parent.right
+                            anchors.right: inInsights.left
                             anchors.rightMargin: 14
                             anchors.verticalCenter: parent.verticalCenter
                             text: qsTr("Essential")
                             checked: categoryRow.modelData.essential
                             onToggled: categories.setEssential(categoryRow.modelData.key, checked)
+                        }
+                        // Off for a category that would skew the score and
+                        // forecast (a one-off, a business expense).
+                        Toggle {
+                            id: inInsights
+                            anchors.right: parent.right
+                            anchors.rightMargin: 14
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: qsTr("In insights")
+                            checked: prefs.insightExcluded.indexOf(categoryRow.modelData.key) < 0
+                            onToggled: prefs.setInsightExcluded(categoryRow.modelData.key, !checked)
                         }
                     }
                 }

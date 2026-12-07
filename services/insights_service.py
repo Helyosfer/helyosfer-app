@@ -155,8 +155,14 @@ def _load_transactions(lookback_days, types, decrypt_description=True):
         )
         rows = cursor.fetchall()
 
+    from utils import preferences
+
+    # Categories the user left out of insights (Settings > Categories).
+    excluded = set(preferences.current().insight_excluded_categories)
     records = []
     for r in rows:
+        if r["category"] in excluded:
+            continue
         parsed = _parse_date(r["transaction_date"])
         if parsed is None:
             continue

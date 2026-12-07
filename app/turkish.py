@@ -1162,4 +1162,26 @@ TEXT = {
         "{0} hedef fiyatınıza ulaştı: {1} ₺",
     "Enter the yearly inflation as a percentage, for example 32,9.":
         "Yıllık enflasyonu yüzde olarak girin; örneğin 32,9.",
+
+    # -- getting started ---------------------------------------------------
+    "Getting started":
+        "Başlarken",
+    "Got it":
+        "Anladım",
+    "Add your cards and accounts, with a card's statement day.":
+        "Kartlarınızı ve hesaplarınızı ekleyin; kartlar için hesap kesim gününü de girin.",
+    "Add what repeats: rent, bills, salary. Automatic ones record themselves.":
+        "Tekrarlayanları ekleyin: kira, faturalar, maaş. Otomatik olanlar kendiliğinden işlenir.",
+    "Bring in past months from your bank's statement (Settings, Import).":
+        "Geçmiş ayları bankanızın ekstresinden alın (Ayarlar, İçe aktar).",
+    "Plan the month's budget and set your pay day.":
+        "Ayın bütçesini planlayın ve maaş gününüzü ayarlayın.",
+    "Turn on scheduled backups and save a recovery key.":
+        "Zamanlanmış yedekleri açın ve bir kurtarma anahtarı kaydedin.",
+    "Type “250 market” above to add spending in one line. F1 lists the shortcuts.":
+        "Tek satırda harcama eklemek için yukarıya “250 market” yazın. F1 kısayolları listeler.",
+    "In insights":
+        "İçgörülerde",
+    " The balance earns {0} a year.":
+        " Bakiye yılda {0} getiri sağlar.",
 }

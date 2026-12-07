@@ -8,8 +8,9 @@ Column {
     spacing: Theme.gap
 
     function run() {
-        scenario.run(income.text, expense.text, oneTime.text,
-                     horizon.currentKey === undefined ? "90" : horizon.currentKey)
+        scenario.runWithReturn(income.text, expense.text, oneTime.text,
+                     horizon.currentKey === undefined ? "90" : horizon.currentKey,
+                     yearlyReturn.text)
     }
 
     Component.onCompleted: { horizon.select("90"); run() }
@@ -66,6 +67,13 @@ Column {
                     placeholder: "0"
                     money: true
                     signed: true
+                    onAccepted: root.run()
+                }
+                Field {
+                    id: yearlyReturn
+                    width: 170
+                    label: qsTr("Yearly return (%)")
+                    placeholder: "0"
                     onAccepted: root.run()
                 }
                 Choice {
