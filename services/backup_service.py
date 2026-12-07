@@ -35,6 +35,15 @@ _NONCE_LEN = 12
 _KEY_LEN = 32
 _AEAD_PREFIX = "AEADv1:"
 _AUTH_CONTEXT = b"helyosfer-backup-auth-v2"
+_PAYLOAD_CONTEXT = b"helyosfer-backup-payload-v3"
+_PAYLOAD_MAGIC = b"HLYBAK3\0"
+_PAYLOAD_CHUNK = 1024 * 1024
+# Format 2 left finance.db and config.json readable inside the ZIP, so a
+# backup file found on a USB stick showed account names and balances to
+# anyone. Format 3 encrypts both with a key derived from the backup
+# passphrase; format 2 is still read.
+CURRENT_BACKUP_FORMAT = 3
+_READABLE_FORMATS = (2, 3)
 
 
 SUPPORTED_RECOVERY_KDF = "PBKDF2-HMAC-SHA256"
@@ -419,6 +428,82 @@ def _backup_auth_tag(metadata, passphrase):
     return hmac.new(key, encoded, hashlib.sha256).hexdigest()
 
 
+def _payload_key(passphrase, salt):
+    return PBKDF2(passphrase.encode("utf-8"), _PAYLOAD_CONTEXT + salt,
+                  dkLen=32, count=_RECOVERY_ITERATIONS,
+                  hmac_hash_module=SHA256)
+
+
+def _chunk_nonce(prefix, index):
+    return prefix + index.to_bytes(4, "big")
+
+
+def _encrypt_payload_file(source, destination, key):
+    """Streams `source` into `destination` as authenticated 1 MiB chunks.
+
+    Each chunk is AES-GCM with a nonce built from a random prefix and the
+    chunk number, and the last chunk is marked in its associated data, so
+    chunks cannot be reordered, dropped or the file cut short unnoticed.
+    """
+    prefix = os.urandom(8)
+    with open(source, "rb") as reader, open(destination, "wb") as writer:
+        writer.write(_PAYLOAD_MAGIC + prefix)
+        index = 0
+        chunk = reader.read(_PAYLOAD_CHUNK)
+        while True:
+            following = reader.read(_PAYLOAD_CHUNK)
+            final = not following
+            cipher = AES.new(key, AES.MODE_GCM,
+                             nonce=_chunk_nonce(prefix, index))
+            cipher.update(b"final" if final else b"more")
+            sealed, tag = cipher.encrypt_and_digest(chunk)
+            writer.write(len(sealed).to_bytes(4, "big") + sealed + tag)
+            if final:
+                break
+            chunk = following
+            index += 1
+
+
+def _decrypt_payload_file(source, destination, key):
+    try:
+        with open(source, "rb") as reader, open(destination, "wb") as writer:
+            header = reader.read(len(_PAYLOAD_MAGIC) + 8)
+            if not header.startswith(_PAYLOAD_MAGIC) or len(header) != 16:
+                raise IntegrityVerificationError("Backup içeriği bozuk.")
+            prefix = header[len(_PAYLOAD_MAGIC):]
+            index = 0
+            while True:
+                length_bytes = reader.read(4)
+                if len(length_bytes) != 4:
+                    raise IntegrityVerificationError(
+                        "Backup içeriği eksik.")
+                length = int.from_bytes(length_bytes, "big")
+                if length > _PAYLOAD_CHUNK:
+                    raise IntegrityVerificationError("Backup içeriği bozuk.")
+                sealed = reader.read(length)
+                tag = reader.read(16)
+                if len(sealed) != length or len(tag) != 16:
+                    raise IntegrityVerificationError(
+                        "Backup içeriği eksik.")
+                final = reader.peek(1)[:1] == b"" if hasattr(
+                    reader, "peek") else False
+                cipher = AES.new(key, AES.MODE_GCM,
+                                 nonce=_chunk_nonce(prefix, index))
+                cipher.update(b"final" if final else b"more")
+                try:
+                    plain = cipher.decrypt_and_verify(sealed, tag)
+                except ValueError as exc:
+                    raise IntegrityVerificationError(
+                        "Backup içeriği doğrulanamadı."
+                    ) from exc
+                writer.write(plain)
+                if final:
+                    return
+                index += 1
+    except OSError as exc:
+        raise IntegrityVerificationError("Backup içeriği okunamadı.") from exc
+
+
 def _sqlite_backup(source_path, destination_path):
     # as_uri() percent-encodes the path; a folder name with "%" in it used
     # to be read as an escape sequence and the backup failed to open.
@@ -526,14 +611,27 @@ def create_backup(
         aead_checked = verify_database_key(db_copy, key)
         members = ["finance.db", "metadata.json", "key.recovery.json"]
         config_digest = None
+        plain_config = temp / "config.plain"
         if config_path and Path(config_path).is_file():
-            shutil.copy2(config_path, temp / "config.json")
+            shutil.copy2(config_path, plain_config)
             members.append("config.json")
-            config_digest = _sha256_file(temp / "config.json")
+            config_digest = _sha256_file(plain_config)
+        payload_salt = os.urandom(16)
+        payload_key = _payload_key(passphrase, payload_salt)
+        database_digest = _sha256_file(db_copy)
+        plain_db = temp / "finance.plain"
+        os.replace(db_copy, plain_db)
+        _encrypt_payload_file(plain_db, db_copy, payload_key)
+        plain_db.unlink()
+        if config_digest is not None:
+            _encrypt_payload_file(plain_config, temp / "config.json",
+                                  payload_key)
+            plain_config.unlink()
         metadata = {
-            "format_version": 2,
+            "format_version": CURRENT_BACKUP_FORMAT,
+            "payload_salt": base64.b64encode(payload_salt).decode("ascii"),
             "created_at": datetime.now(timezone.utc).isoformat(),
-            "database_sha256": _sha256_file(db_copy),
+            "database_sha256": database_digest,
             # Authenticated with the rest of the metadata, so a backup file
             # edited by someone without the passphrase cannot carry a
             # different password hash into the restored profile.
@@ -592,7 +690,7 @@ def _verify_staged(temp, passphrase):
     if (
         isinstance(version, bool)
         or not isinstance(version, int)
-        or version != 2
+        or version not in _READABLE_FORMATS
     ):
         raise IntegrityVerificationError("Backup format sürümü desteklenmiyor.")
     if not isinstance(metadata.get("authentication_salt"), str):
@@ -610,6 +708,26 @@ def _verify_staged(temp, passphrase):
     ):
         raise IntegrityVerificationError("Backup authentication doğrulanamadı.")
     db_copy = temp / "finance.db"
+    if version >= 3:
+        try:
+            payload_salt = base64.b64decode(
+                metadata.get("payload_salt") or "", validate=True)
+        except (ValueError, TypeError) as exc:
+            raise IntegrityVerificationError(
+                "Backup şifreleme bilgisi bozuk.") from exc
+        if len(payload_salt) != 16:
+            raise IntegrityVerificationError("Backup şifreleme bilgisi bozuk.")
+        payload_key = _payload_key(passphrase, payload_salt)
+        sealed_db = temp / "finance.sealed"
+        os.replace(db_copy, sealed_db)
+        _decrypt_payload_file(sealed_db, db_copy, payload_key)
+        sealed_db.unlink()
+        sealed_config = temp / "config.json"
+        if sealed_config.exists():
+            opened_config = temp / "config.sealed"
+            os.replace(sealed_config, opened_config)
+            _decrypt_payload_file(opened_config, sealed_config, payload_key)
+            opened_config.unlink()
     if _sha256_file(db_copy) != expected_digest:
         raise IntegrityVerificationError("Backup veritabanı hash'i eşleşmiyor.")
     key = decrypt_recovery_material(recovery, passphrase)

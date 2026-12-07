@@ -83,11 +83,17 @@ total. It shows no total and tells you why.
 - Everything is kept on your computer, in a database in your Windows user
   folder. Nothing is sent to a server.
 - Amounts and descriptions are encrypted on disk (AES-256-GCM). Windows
-  protects the encryption key (DPAPI).
+  protects the encryption key (DPAPI), so the file cannot be read on another
+  computer or by another Windows user. Account names and balances are not
+  encrypted inside the database itself.
 - The app opens with a password. The password itself is not stored, only its
-  hash (Argon2id). If you forget it, there is no way to recover it.
-- A backup is a single file protected by a password of its own. To move to
-  another computer, restore the backup there.
+  hash (Argon2id). By default the password locks the app's window; it does
+  not take part in encrypting the data, so someone signed in to your Windows
+  account could get past it. Lock Windows when you step away, or turn on
+  *Settings → Security → Encrypt with my password* (see below).
+- A backup is a single file protected by a password of its own, and its
+  whole content is encrypted with that password. To move to another
+  computer, restore the backup there.
 - It collects no usage data and shows no ads.
 
 More detail in [key management](docs/KEY_MANAGEMENT.md),

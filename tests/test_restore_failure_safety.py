@@ -270,3 +270,70 @@ class BackupConfigAuthenticationTest(_ProfileWithBackup, unittest.TestCase):
         (stale / "encryption.key").write_bytes(self.key)
         recover_interrupted_restore(db_path=self.db_path)
         self.assertFalse(stale.exists())
+
+
+class BackupContentIsEncryptedTest(_ProfileWithBackup, unittest.TestCase):
+    def test_account_names_cannot_be_read_from_the_backup_file(self):
+        import zipfile
+
+        with zipfile.ZipFile(self.package) as archive:
+            for name in archive.namelist():
+                self.assertNotIn("Yedek Hesabı".encode("utf-8"),
+                                 archive.read(name), name)
+                self.assertNotIn(b"SQLite format 3", archive.read(name), name)
+
+    def test_a_cut_short_backup_is_refused(self):
+        import zipfile
+
+        from services.backup_service import verify_backup
+        from utils.errors import IntegrityVerificationError
+
+        with zipfile.ZipFile(self.package) as archive:
+            members = {n: archive.read(n) for n in archive.namelist()}
+        members["finance.db"] = members["finance.db"][:-40]
+        with zipfile.ZipFile(self.package, "w") as archive:
+            for member, payload in members.items():
+                archive.writestr(member, payload)
+        with self.assertRaises(IntegrityVerificationError):
+            verify_backup(self.package, self.PASSPHRASE)
+
+    def test_a_format_two_backup_still_restores(self):
+        import base64
+        import json
+        import zipfile
+
+        from services.backup_service import (
+            _backup_auth_tag, _decrypt_payload_file, _payload_key,
+            verify_backup,
+        )
+
+        with zipfile.ZipFile(self.package) as archive:
+            members = {n: archive.read(n) for n in archive.namelist()}
+        metadata = json.loads(members["metadata.json"])
+        key = _payload_key(
+            self.PASSPHRASE, base64.b64decode(metadata["payload_salt"]))
+        for name in ("finance.db", "config.json"):
+            sealed = self.root / "sealed"
+            plain = self.root / "plain"
+            sealed.write_bytes(members[name])
+            _decrypt_payload_file(sealed, plain, key)
+            members[name] = plain.read_bytes()
+        metadata["format_version"] = 2
+        for field in ("payload_salt", "config_sha256",
+                      "authentication_tag"):
+            metadata.pop(field)
+        metadata["authentication_tag"] = _backup_auth_tag(
+            metadata, self.PASSPHRASE)
+        members["metadata.json"] = json.dumps(metadata).encode()
+        with zipfile.ZipFile(self.package, "w") as archive:
+            for member, payload in members.items():
+                archive.writestr(member, payload)
+        verified = verify_backup(self.package, self.PASSPHRASE)
+        self.assertFalse(verified["config_authenticated"])
+        restore_backup(
+            self.package, self.PASSPHRASE,
+            db_path=self.db_path, key_path=self.key_path,
+            config_path=str(self.config_path),
+            safety_backup_path=self.safety,
+        )
+        self.assertEqual(self._balance(), 1000.0)
