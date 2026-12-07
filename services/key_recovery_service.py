@@ -69,6 +69,83 @@ def import_recovery_package(package, passphrase, provider, db_path):
     return {"imported": True, "fingerprint": hashlib.sha256(incoming).hexdigest()}
 
 
+def _provider_key_path(provider):
+    """The file a plain file provider keeps its key in, for the journal.
+
+    Startup recovery builds the platform provider itself; a rotation run
+    against an explicit key file (tests, tools) records that file so the
+    rollback reaches the same store.
+    """
+    from utils.key_provider import DpapiKeyProvider, FileKeyProvider
+
+    if isinstance(provider, FileKeyProvider) and not isinstance(
+        provider, DpapiKeyProvider
+    ):
+        return provider._key_path
+    return None
+
+
+def _swap_generation(db_path, staged_db, provider, current, new_key, *,
+                     failure_hook=None):
+    """Swaps the database and the key as one journaled generation.
+
+    The old code replaced the key first and the database second, with no
+    journal: a crash in between left the old database next to the new key
+    and the profile could not be opened. This uses the same journal and key
+    escrow as a restore, so startup recovery rolls an interrupted rotation
+    back the same way.
+    """
+    from services.backup_service import (
+        _discard_journal, _restore_journal_dir, _write_journal,
+    )
+    from utils.key_provider import clear_escrow_slot, escrow_slot
+
+    journal_dir = _restore_journal_dir(db_path)
+    old_db = journal_dir / "old-finance.db"
+    key_path = _provider_key_path(provider)
+    slot = escrow_slot(provider, journal_dir)
+    if slot is None:
+        raise DataMigrationError("Anahtar yedeklenemedi; rotasyon iptal.")
+
+    def journal(state):
+        # had_savings_json=True with no saved copy: the rollback then leaves
+        # a legacy goals file exactly where it is.
+        _write_journal(journal_dir, state, db_path, None, False, True,
+                       had_key=True, key_path=key_path)
+
+    moved = False
+    try:
+        journal_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+        clear_escrow_slot(slot)
+        slot.store_key(current)
+        journal("STAGED")
+        os.replace(db_path, old_db)
+        moved = True
+        journal("ROLLBACK_GENERATION_READY")
+        os.replace(staged_db, db_path)
+        journal("DB_REPLACED")
+        provider.replace_key(new_key, expected_current=current)
+        journal("KEY_REPLACED")
+        if failure_hook:
+            failure_hook("after_key_replace")
+        verify_database_key(db_path, new_key)
+        journal("VERIFIED")
+    except (OSError, sqlite3.Error, IntegrityVerificationError,
+            DataMigrationError) as exc:
+        if moved and old_db.exists():
+            if db_path.exists():
+                db_path.unlink()
+            os.replace(old_db, db_path)
+        if provider.load_key() != current:
+            provider.replace_key(current, expected_current=new_key)
+        clear_escrow_slot(slot)
+        _discard_journal(journal_dir)
+        raise DataMigrationError("Anahtar rotasyonu geri alındı.") from exc
+    journal("COMMITTED")
+    clear_escrow_slot(slot)
+    _discard_journal(journal_dir)
+
+
 def rotate_encryption_key(
     *,
     db_path,
@@ -105,7 +182,6 @@ def rotate_encryption_key(
     ) as temp_dir:
         temp = Path(temp_dir)
         staged_db = temp / "finance.db"
-        old_db = temp / "old-finance.db"
         with closing(sqlite3.connect(db_path)) as source:
             with closing(sqlite3.connect(staged_db)) as destination:
                 source.backup(destination)
@@ -174,22 +250,13 @@ def rotate_encryption_key(
             )
             conn.commit()
         verify_database_key(staged_db, new_key)
-        provider.replace_key(new_key, expected_current=current)
-        try:
-            if _failure_hook:
-                _failure_hook("after_key_replace", count)
-            os.replace(db_path, old_db)
-            os.replace(staged_db, db_path)
-            verify_database_key(db_path, new_key)
-        except (OSError, sqlite3.Error, IntegrityVerificationError) as exc:
-            if old_db.exists():
-                if db_path.exists():
-                    db_path.unlink()
-                os.replace(old_db, db_path)
-            provider.replace_key(current, expected_current=new_key)
-            raise DataMigrationError(
-                "Anahtar rotasyonu geri alındı."
-            ) from exc
+        _swap_generation(
+            db_path, staged_db, provider, current, new_key,
+            failure_hook=(
+                (lambda point: _failure_hook(point, count))
+                if _failure_hook else None
+            ),
+        )
     return {
         "rotated_fields": count,
         "old_fingerprint": fingerprint,
