@@ -661,7 +661,8 @@ def preview_csv(path, account_id, positive_is_expense=None, mapping=None,
         categories=_known_categories(), rules=_user_rules(), mapping=mapping,
     )
     present = _existing_transaction_keys(account_id) if records else Counter()
-    rows, duplicates, net = [], 0, 0.0
+    rows: list[dict] = []
+    duplicates, net = 0, 0.0
     for rec in records:
         key = _transaction_key(rec["date"], rec["type"], rec["category"],
                                rec["amount"], rec["description"] or rec["category"])
