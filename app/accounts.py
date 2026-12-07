@@ -259,6 +259,10 @@ class AccountsController(_Mutating):
                 card_installments(account["id"])
                 if account["account_type"] == CREDIT_CARD else []
             )
+            if account["account_type"] == CREDIT_CARD:
+                from services.card_service import card_statement
+
+                account["statement"] = card_statement(account)
         return accounts
 
     def _apply(self, accounts: list[dict]) -> None:
@@ -333,7 +337,40 @@ class AccountsController(_Mutating):
             "installmentsLeftText": format_amount(
                 sum(plan["remaining_amount"] for plan in account.get("installments", []))
             ) + " ₺",
+            "dueDay": account.get("due_day") or 0,
+            "statementText": AccountsController._statement_text(account.get("statement")),
+            "dueSoon": bool(account.get("statement")) and account["statement"]["left_to_pay"] > 0
+            and account["statement"]["days_to_due"] <= 3,
         }
+
+    @staticmethod
+    def _statement_text(statement) -> str:
+        """'Statement 12.300 ₺ · due 15 Dec · minimum 2.460 ₺ · 9.000 ₺ left to pay'."""
+        if not statement:
+            return ""
+        parts = [
+            say("Statement {0} ₺", format_amount(statement["statement_debt"])),
+            say("due {0}", short_date(statement["due"])),
+        ]
+        if statement["statement_debt"] > 0:
+            parts.append(say("minimum {0} ₺", format_amount(statement["minimum"])))
+            parts.append(
+                say("{0} ₺ left to pay", format_amount(statement["left_to_pay"]))
+                if statement["left_to_pay"] > 0 else say("paid")
+            )
+        return "  ·  ".join(parts)
+
+    @Slot(int, str)
+    def setDueDay(self, card_id, text):
+        from services.card_service import set_due_day
+
+        def work():
+            value = (text or "").strip()
+            if value and not value.isdigit():
+                raise FormError(say("Enter the day as a number from 1 to 31."))
+            set_due_day(card_id, int(value) if value else None)
+
+        self._mutate(work)
 
     # -- actions -------------------------------------------------------------
     @Slot(str, str, str, str, str, str)

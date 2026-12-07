@@ -441,7 +441,7 @@ class DashboardController(QObject):
             "income": "—", "expense": "—", "net": "—", "net_direction": 0,
             "series": [], "series_labels": [], "axis": [],
             "recent": [], "upcoming": [], "error": "",
-            "budget": {}, "goals": [], "payday": {},
+            "budget": {}, "goals": [], "payday": {}, "reminders": [],
         }
 
     # -- properties ----------------------------------------------------------
@@ -570,7 +570,11 @@ class DashboardController(QObject):
             "upcoming": upcoming_service.collect_upcoming(),
             "series": dashboard_service.balance_series(period),
             "budget": None, "goals": [], "payday": None,
+            "reminders": [],
         }
+        from services.reminder_service import collect_reminders
+
+        data["reminders"] = collect_reminders()
         # The optional cards are only worked out when they are on show.
         if "budget" in shown:
             from services.budget_service import get_category_budget_progress
@@ -629,8 +633,40 @@ class DashboardController(QObject):
             "budget": self._budget_card(data.get("budget")),
             "goals": self._goal_rows(data.get("goals") or []),
             "payday": self._payday_card(data.get("payday")),
+            "reminders": [self._reminder_row(item) for item in data.get("reminders", [])],
         }
         self._done()
+
+    @staticmethod
+    def _reminder_row(item: dict) -> dict:
+        today = datetime.date.today()
+        day = datetime.date.fromisoformat(item["date"][:10])
+        delta = (day - today).days
+        if delta < 0:
+            when = say("1 day overdue") if delta == -1 else say("{0} days overdue", -delta)
+        elif delta == 0:
+            when = say("today")
+        elif delta == 1:
+            when = say("tomorrow")
+        else:
+            when = say("in {0} days", delta)
+        amount = format_amount(item["amount"]) + " ₺" if item.get("amount") is not None else ""
+        if item["kind"] == "card":
+            text = say("{0}: card statement due {1}, {2} left to pay (minimum {3} ₺)",
+                       item["name"], when, amount, format_amount(item.get("minimum", 0)))
+            section = "cards"
+        elif item["kind"] == "goal":
+            text = (say("{0}: the target date has passed", item["name"]) if item["overdue"]
+                    else say("{0} is behind; {1} more would put it on track", item["name"], amount))
+            section = "savings"
+        else:
+            text = say("{0}: {1} to pay by hand, {2}", item["name"], amount, when)
+            section = "subscriptions"
+        return {"text": text, "overdue": bool(item["overdue"]), "section": section}
+
+    @Property("QVariantList", notify=changed)
+    def reminders(self):
+        return self._state.get("reminders", [])
 
     @staticmethod
     def _budget_card(progress) -> dict:

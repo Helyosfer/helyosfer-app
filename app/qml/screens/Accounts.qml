@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import ".."
 import "../components"
+import "../dialogs"
 
 Flickable {
     id: root
@@ -205,6 +206,28 @@ Flickable {
                                 font.family: Theme.uiFont
                                 font.pixelSize: Theme.size(12)
                             }
+                            // The last statement: billed, due, least to pay, left.
+                            Row {
+                                visible: card.credit && card.modelData.statementDay > 0
+                                width: parent.width
+                                spacing: 8
+                                Text {
+                                    width: parent.width - dueButton.width - 8
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: card.modelData.statementText
+                                    color: card.modelData.dueSoon ? Theme.warn : Theme.text
+                                    font.family: Theme.uiFont
+                                    font.pixelSize: Theme.size(12)
+                                    wrapMode: Text.WordWrap
+                                }
+                                PrimaryButton {
+                                    id: dueButton
+                                    compact: true; quiet: true
+                                    text: qsTr("Due day")
+                                    onClicked: dueDayPrompt.openFor(card.modelData,
+                                        card.modelData.dueDay > 0 ? String(card.modelData.dueDay) : "")
+                                }
+                            }
                         }
 
                         // recent activity
@@ -395,5 +418,15 @@ Flickable {
                 }
             }
         }
+    }
+
+    Prompt {
+        id: dueDayPrompt
+        objectName: "dueDayPrompt"
+        source: accounts
+        title: subject ? qsTr("Payment due day for %1").arg(subject.name) : ""
+        subtitle: qsTr("The day of the month the statement must be paid by. Leave empty for ten days after the statement.")
+        fieldLabel: qsTr("Day (1–31)")
+        onSubmitted: function (text) { accounts.setDueDay(subject.id, text) }
     }
 }

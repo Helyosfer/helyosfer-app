@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Window
 import ".."
 import "../components"
 
@@ -196,6 +197,56 @@ Flickable {
                                 font.family: Theme.uiFont
                                 font.pixelSize: Theme.size(12)
                             }
+                        }
+                    }
+                }
+            }
+        }
+
+        // -- Reminders (Settings > Reminders) ------------------------------
+        Card {
+            id: remindersCard
+            objectName: "remindersCard"
+            width: parent.width
+            property bool dismissed: false
+            visible: dashboard.reminders.length > 0 && !dismissed
+            onVisibleChanged: if (visible && Window.window) Window.window.alert(0)
+            Column {
+                width: parent.width
+                spacing: 6
+                Item {
+                    width: parent.width
+                    height: remindersTitle.height
+                    Text {
+                        id: remindersTitle
+                        text: qsTr("Reminders")
+                        color: Theme.text
+                        font.family: Theme.uiFont
+                        font.pixelSize: Theme.size(13)
+                        font.weight: Font.DemiBold
+                    }
+                    PrimaryButton {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        compact: true; quiet: true
+                        text: qsTr("Hide for now")
+                        onClicked: remindersCard.dismissed = true
+                    }
+                }
+                Repeater {
+                    model: dashboard.reminders
+                    AbstractButton {
+                        required property var modelData
+                        width: parent.width
+                        height: reminderText.implicitHeight + 8
+                        onClicked: root.openRequested(modelData.section, "")
+                        contentItem: Text {
+                            id: reminderText
+                            text: "•  " + modelData.text
+                            color: modelData.overdue ? Theme.down : Theme.text
+                            font.family: Theme.uiFont
+                            font.pixelSize: Theme.size(13)
+                            wrapMode: Text.WordWrap
                         }
                     }
                 }
