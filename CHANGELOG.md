@@ -7,6 +7,8 @@ asked for.
 
 ### Fixed
 
+- Counting figures used the Turkish number marks even with the 1,234.56
+  format chosen.
 - A restore that failed early could delete the live database; an interrupted
   restore could leave the old database next to the backup's key; the raw key
   could be left on disk. Restore now keeps database, key and settings in one
@@ -47,6 +49,14 @@ asked for.
 - Card statement, due day and minimum payment; reminders on the overview.
 - Commissions, one row per symbol, target-price alerts, dollar and
   inflation-adjusted views, price times.
+- Notifications: money in, automatic payments, large spending, budget
+  limits, reminders and a daily or weekly summary, in a bell panel and as
+  Windows notifications; amounts can be hidden; keep running in the tray;
+  start with Windows.
+- Animations: new debts, goals and transactions arrive with a glow and a
+  count-up; bars move on from where they stood; confetti when a debt is
+  paid off or a goal is reached; the "Done" check draws itself. All of it
+  follows "Reduce motion".
 
 ## [0.2.0] - 2026-11-08
 

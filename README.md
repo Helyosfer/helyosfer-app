@@ -60,6 +60,14 @@ currencies.
 - **Investments in detail.** Commissions, one row per symbol with the
   average cost, target-price alerts, the value in dollars and after
   inflation, and the time each price is from.
+- **Notifications.** A bell in the side rail tells you when money comes in,
+  an automatic payment is taken, a large amount is spent or a budget nears
+  its limit, with a daily or weekly summary if you want one. New notices
+  also appear as Windows notifications; amounts can be left out of them, and
+  Helyosfer can keep running in the tray and start with Windows.
+- **A bit of life.** A debt or goal you add slides in and its figure counts
+  up; a payment moves the bar on; paying off a debt or reaching a goal is
+  celebrated with confetti. "Reduce motion" in Settings turns all of it off.
 
 Amounts are in Turkish lira. The interface is in English and Turkish, with a
 dark and a light theme, three text sizes and a choice of number format
