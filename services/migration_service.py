@@ -401,13 +401,13 @@ def _read_text(path):
 
 def _pick_delimiter(line):
     counts = {d: line.count(d) for d in (";", ",", "\t", "|")}
-    best = max(counts, key=counts.get)
+    best = max(counts, key=lambda mark: counts[mark])
     return best if counts[best] else ","
 
 
 def _header_fields(cells):
     """Folded header cell -> the column it stands for."""
-    mapping = {}
+    mapping: dict[str, int] = {}
     for index, cell in enumerate(cells):
         key = _fold(cell).strip().replace("\u0307", "")
         if key in _FOLDED_ALIASES:
@@ -607,7 +607,7 @@ def _is_credit_card(account_id):
 def _known_categories():
     with managed_connection() as conn:
         rows = conn.execute("SELECT name, type FROM categories").fetchall()
-    known = {"income": set(), "expense": set()}
+    known: dict[str, set[str]] = {"income": set(), "expense": set()}
     for name, kind in rows:
         if kind in known:
             known[kind].add(name)

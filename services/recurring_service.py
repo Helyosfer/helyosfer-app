@@ -461,7 +461,7 @@ def occurrences_until(first_due: str | date, frequency: str,
     """
     current = (first_due if isinstance(first_due, date)
                else date.fromisoformat(str(first_due)[:10]))
-    days = []
+    days: list[date] = []
     while current <= until and len(days) < limit:
         days.append(current)
         current = date.fromisoformat(
