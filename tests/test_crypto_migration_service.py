@@ -142,6 +142,22 @@ class CryptoMigrationIntegrationTest(unittest.TestCase):
             )
         self.assertEqual(self._encrypted_values(), before)
 
+    def test_old_records_are_moved_when_the_app_opens(self):
+        from services.crypto_migration_service import (
+            migrate_legacy_encryption_at_startup,
+        )
+        from utils.key_provider import FileKeyProvider
+
+        provider = FileKeyProvider(str(self.key_path))
+        result = migrate_legacy_encryption_at_startup(
+            db_path=self.db_path, key_provider=provider)
+        self.assertGreater(result["migrated_fields"], 0)
+        self.assertEqual(
+            inspect_legacy_encryption(db_path=self.db_path).legacy_fields, 0)
+        again = migrate_legacy_encryption_at_startup(
+            db_path=self.db_path, key_provider=provider)
+        self.assertTrue(again["already_current"])
+
 
 if __name__ == "__main__":
     unittest.main()

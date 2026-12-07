@@ -88,13 +88,14 @@ def migrate_legacy_encryption(
             "already_current": True,
         }
 
-    create_backup(
-        backup_path,
-        passphrase,
-        db_path=db_path,
-        key_path=key_path,
-        key_provider=key_provider,
-    )
+    if passphrase is not None:
+        create_backup(
+            backup_path,
+            passphrase,
+            db_path=db_path,
+            key_path=key_path,
+            key_provider=key_provider,
+        )
     provider = _key_provider(key_path, key_provider)
     key = provider.load_key()
     if key is None:
@@ -174,3 +175,20 @@ def migrate_legacy_encryption(
         "backup_path": str(backup_path),
         "already_current": False,
     }
+
+
+def migrate_legacy_encryption_at_startup(*, db_path=DB_NAME, key_provider=None):
+    """Moves records still in the old CBC format to AEAD when the app opens.
+
+    The old format's key is built into the program, so such records were
+    encrypted in name only. Nothing called the migration, so profiles that
+    had them kept them forever. It runs in ONE transaction and verifies every
+    new value before committing, so a failure leaves the records exactly as
+    they were (and still readable); no passphrase backup is needed for that.
+    """
+    plan = inspect_legacy_encryption(db_path=db_path)
+    if plan.legacy_fields == 0:
+        return {"migrated_fields": 0, "already_current": True}
+    return migrate_legacy_encryption(
+        None, "", db_path=db_path, key_provider=key_provider,
+    )

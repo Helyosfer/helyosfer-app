@@ -134,6 +134,42 @@ class KeyRecoveryIntegrationTest(unittest.TestCase):
             ).fetchall()
         self.assertEqual(after, before)
 
+    def test_a_crash_after_the_key_swap_is_rolled_back_at_the_next_start(self):
+        from services.backup_service import recover_interrupted_restore
+
+        old_fingerprint = hashlib.sha256(self.key).hexdigest()
+        with closing(sqlite3.connect(self.db)) as conn:
+            before = conn.execute(
+                "SELECT amount, description FROM transactions"
+            ).fetchall()
+
+        class _Crash(BaseException):
+            pass
+
+        def crash(stage, count):
+            if stage == "after_key_replace":
+                raise _Crash()
+
+        with self.assertRaises(_Crash):
+            rotate_encryption_key(
+                db_path=self.db,
+                provider=self.provider,
+                backup_path=self.backup,
+                backup_passphrase=self.PASSWORD,
+                rotation_id="rotation-crash",
+                expected_fingerprint=old_fingerprint,
+                _failure_hook=crash,
+            )
+        self.assertNotEqual(self.provider.load_key(), self.key)
+        result = recover_interrupted_restore(db_path=self.db)
+        self.assertEqual(result["action"], "rolled-back")
+        self.assertEqual(self.provider.load_key(), self.key)
+        with closing(sqlite3.connect(self.db)) as conn:
+            after = conn.execute(
+                "SELECT amount, description FROM transactions"
+            ).fetchall()
+        self.assertEqual(after, before)
+
 
 if __name__ == "__main__":
     unittest.main()

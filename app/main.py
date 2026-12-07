@@ -115,7 +115,28 @@ def prepare_profile(config_path: str):
             exc.table, exc.record_id, exc.field, exc.reason,
         )
         return DATA_INTEGRITY_TITLE, DATA_INTEGRITY_MESSAGE
+    _migrate_legacy_encryption()
     return None
+
+
+def _migrate_legacy_encryption() -> None:
+    from services.crypto_migration_service import (
+        migrate_legacy_encryption_at_startup,
+    )
+    from utils.errors import HelyosferError
+    from utils.logging_config import get_logger
+
+    import sqlite3
+
+    try:
+        result = migrate_legacy_encryption_at_startup()
+    except (HelyosferError, OSError, sqlite3.Error):
+        # The records stay in their old, still readable format.
+        get_logger().exception("Eski şifreli kayıtlar taşınamadı")
+        return
+    if not result.get("already_current"):
+        get_logger().info(
+            "Eski şifreli %s alan AEAD'e taşındı.", result["migrated_fields"])
 
 
 def build(app: QGuiApplication):
