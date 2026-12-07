@@ -38,9 +38,10 @@ _PERIOD_PHRASES = {
 
 
 def format_amount(value) -> str:
-    """1234.5 -> '1.234,50' (Turkish grouping, no currency sign)."""
-    text = f"{abs(Decimal(value)):,.2f}"
-    return text.replace(",", "X").replace(".", ",").replace("X", ".")
+    """1234.5 -> '1.234,50' (or '1,234.50', as the user chose), no sign."""
+    from utils.formatters import group_number
+
+    return group_number(f"{abs(Decimal(value)):,.2f}")
 
 
 def format_signed(value) -> str:
@@ -249,8 +250,11 @@ class AppController(QObject):
     @Slot(float, result="QVariantList")
     def amountParts(self, value):
         """An amount as the overview's headline writes it: ["247.790", ",00 ₺"]."""
-        whole, _, fraction = format_amount(value).partition(",")
-        return [("−" if value < 0 else "") + whole, f",{fraction} ₺"]
+        from utils.formatters import current_decimal_separator
+
+        mark = current_decimal_separator()
+        whole, _, fraction = format_amount(value).partition(mark)
+        return [("−" if value < 0 else "") + whole, f"{mark}{fraction} ₺"]
 
     @Property(str, notify=languageChanged)
     def language(self):
@@ -413,8 +417,11 @@ class DashboardController(QObject):
 
     def __init__(self, tasks: BackgroundTaskManager, parent=None):
         super().__init__(parent)
+        from utils import preferences
+
         self._tasks = tasks
-        self._period = "1 Ay"
+        # The period the user chose to open with (Settings > Overview).
+        self._period = preferences.current().default_period
         self._loading = False
         self._state = self._empty_state()
 
@@ -425,6 +432,7 @@ class DashboardController(QObject):
             "income": "—", "expense": "—", "net": "—", "net_direction": 0,
             "series": [], "series_labels": [], "axis": [],
             "recent": [], "upcoming": [], "error": "",
+            "budget": {}, "goals": [], "payday": {},
         }
 
     # -- properties ----------------------------------------------------------
@@ -502,6 +510,21 @@ class DashboardController(QObject):
     def error(self):
         return self._state["error"]
 
+    @Property("QVariantMap", notify=changed)
+    def budgetCard(self):
+        """This month's plan: {planned, spent, left, ratio, over, has}."""
+        return self._state["budget"]
+
+    @Property("QVariantList", notify=changed)
+    def goalsCard(self):
+        """Active savings goals: [{name, ratio, text}], nearest to done first."""
+        return self._state["goals"]
+
+    @Property("QVariantMap", notify=changed)
+    def paydayCard(self):
+        """{date, days, free, perDay, committed} until the next pay day."""
+        return self._state["payday"]
+
     # -- actions -------------------------------------------------------------
     @Slot(str)
     def setPeriod(self, key):
@@ -528,17 +551,42 @@ class DashboardController(QObject):
         from services import dashboard_service, upcoming_service
 
         metrics = dashboard_service.compute_dashboard_metrics(period)
-        return {
+        from utils import preferences
+
+        shown = set(preferences.current().dashboard_cards)
+        data = {
             "period": period,
             "metrics": metrics,
             "recent": dashboard_service.recent_transactions(8),
             "upcoming": upcoming_service.collect_upcoming(),
             "series": dashboard_service.balance_series(period),
+            "budget": None, "goals": [], "payday": None,
         }
+        # The optional cards are only worked out when they are on show.
+        if "budget" in shown:
+            from services.budget_service import get_category_budget_progress
+
+            today = datetime.date.today()
+            data["budget"] = get_category_budget_progress(today.month, today.year)
+        if "goals" in shown:
+            from services.savings_service import STATUS_COMPLETED, SavingsService
+
+            data["goals"] = [
+                goal for goal in SavingsService.get_goals()
+                if goal.get("status") != STATUS_COMPLETED
+            ]
+        if "payday" in shown:
+            from services.payday_service import payday_summary
+
+            data["payday"] = payday_summary()
+        return data
 
     def _apply(self, data: dict) -> None:
+        from utils.formatters import current_decimal_separator
+
         metrics = data["metrics"]
-        whole, _, fraction = format_amount(metrics["total_balance"]).partition(",")
+        mark = current_decimal_separator()
+        whole, _, fraction = format_amount(metrics["total_balance"]).partition(mark)
         negative = metrics["total_balance"] < 0
 
         change = metrics["balance_change"]
@@ -557,7 +605,7 @@ class DashboardController(QObject):
         self._state = {
             "value": float(metrics["total_balance"]),
             "whole": ("−" if negative else "") + whole,
-            "fraction": f",{fraction} ₺",
+            "fraction": f"{mark}{fraction} ₺",
             "change": change_text,
             "direction": direction,
             "income": f"{format_amount(metrics['period_income'])} ₺",
@@ -569,8 +617,61 @@ class DashboardController(QObject):
             "recent": [self._row(item) for item in data["recent"]],
             "upcoming": [self._upcoming_row(item) for item in data["upcoming"]],
             "error": "",
+            "budget": self._budget_card(data.get("budget")),
+            "goals": self._goal_rows(data.get("goals") or []),
+            "payday": self._payday_card(data.get("payday")),
         }
         self._done()
+
+    @staticmethod
+    def _budget_card(progress) -> dict:
+        if not progress:
+            return {"has": False}
+        planned = sum(float(item["planned"]) for item in progress)
+        spent = sum(float(item["actual"]) for item in progress)
+        if planned <= 0:
+            return {"has": False}
+        left = planned - spent
+        return {
+            "has": True,
+            "planned": f"{format_amount(planned)} ₺",
+            "spent": f"{format_amount(spent)} ₺",
+            "left": ("−" if left < 0 else "") + f"{format_amount(left)} ₺",
+            "ratio": max(0.0, min(1.0, spent / planned)),
+            "over": left < 0,
+        }
+
+    @staticmethod
+    def _goal_rows(goals) -> list:
+        rows = []
+        for goal in goals:
+            target = float(goal["target_amount"] or 0)
+            saved = float(goal["current_amount"] or 0)
+            if target <= 0:
+                continue
+            rows.append({
+                "name": goal["goal_name"],
+                "ratio": max(0.0, min(1.0, saved / target)),
+                "text": say("{0} of {1}", f"{format_amount(saved)} ₺",
+                            f"{format_amount(target)} ₺"),
+            })
+        rows.sort(key=lambda row: -row["ratio"])
+        return rows[:4]
+
+    @staticmethod
+    def _payday_card(summary) -> dict:
+        if not summary:
+            return {}
+        day = datetime.date.fromisoformat(summary["next_payday"])
+        days = int(summary["days_left"])
+        return {
+            "date": f"{day.day:02d} {month_short(day.month)}",
+            "days": say("1 day") if days == 1 else say("{0} days", days),
+            "free": ("−" if summary["free"] < 0 else "") + format_amount(summary["free"]) + " ₺",
+            "perDay": format_amount(summary["per_day"]) + " ₺",
+            "committed": format_amount(summary["committed"]) + " ₺",
+            "short": summary["free"] < 0,
+        }
 
     @staticmethod
     def _upcoming_row(item: dict) -> dict:

@@ -50,7 +50,7 @@ Flickable {
                     text: qsTr("Subscriptions and recurring payments")
                     color: Theme.text
                     font.family: Theme.uiFont
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.size(13)
                     font.weight: Font.DemiBold
                 }
 
@@ -61,7 +61,7 @@ Flickable {
                     text: qsTr("Nothing recurring yet. Subscriptions are also picked up automatically from card spending.")
                     color: Theme.faint
                     font.family: Theme.uiFont
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.size(13)
                     wrapMode: Text.WordWrap
                 }
 
@@ -88,7 +88,7 @@ Flickable {
                                 text: row.modelData.name
                                 color: Theme.text
                                 font.family: Theme.uiFont
-                                font.pixelSize: 14
+                                font.pixelSize: Theme.size(14)
                                 font.weight: Font.DemiBold
                                 elide: Text.ElideRight
                             }
@@ -98,7 +98,7 @@ Flickable {
                                     text: row.modelData.due
                                     color: row.modelData.overdue ? Theme.warn : Theme.muted
                                     font.family: Theme.uiFont
-                                    font.pixelSize: 12
+                                    font.pixelSize: Theme.size(12)
                                 }
                                 Text {
                                     text: "  ·  " + row.modelData.frequency
@@ -106,7 +106,7 @@ Flickable {
                                         + (row.modelData.automatic ? "  ·  " + qsTr("automatic") : "  ·  " + qsTr("manual"))
                                     color: Theme.muted
                                     font.family: Theme.uiFont
-                                    font.pixelSize: 12
+                                    font.pixelSize: Theme.size(12)
                                 }
                             }
                         }
@@ -119,7 +119,7 @@ Flickable {
                             text: row.modelData.amountText
                             color: row.modelData.income ? Theme.up : Theme.text
                             font.family: Theme.dataFont
-                            font.pixelSize: 14
+                            font.pixelSize: Theme.size(14)
                         }
 
                         Row {

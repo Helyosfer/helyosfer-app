@@ -25,7 +25,7 @@ Row {
         text: root.title
         color: Theme.text
         font.family: Theme.uiFont
-        font.pixelSize: 14
+        font.pixelSize: Theme.size(14)
         font.weight: Font.DemiBold
     }
     PrimaryButton {

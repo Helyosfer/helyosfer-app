@@ -9,7 +9,7 @@ Text {
     visible: text.length > 0
     color: problem ? Theme.down : Theme.muted
     font.family: Theme.uiFont
-    font.pixelSize: 13
+    font.pixelSize: Theme.size(13)
     wrapMode: Text.WordWrap
 
     function nudge() { if (Theme.motion) shake.restart() }

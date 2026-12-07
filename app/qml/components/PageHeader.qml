@@ -24,14 +24,14 @@ Item {
                     text: modelData.label
                     color: Theme.muted
                     font.family: Theme.uiFont
-                    font.pixelSize: 12
+                    font.pixelSize: Theme.size(12)
                 }
                 Counting {
                     value: modelData.value
                     place: "header:" + modelData.label
                     color: Theme.text
                     font.family: Theme.displayFont
-                    font.pixelSize: 26
+                    font.pixelSize: Theme.size(26)
                     font.weight: Font.Light
                 }
             }

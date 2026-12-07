@@ -23,9 +23,23 @@ PERIOD_DAYS = {
 }
 
 
-def period_bounds(filter_text: str, today: date | None = None) -> tuple[date | None, date]:
-    """Return the inclusive date window for a canonical dashboard filter."""
+def period_bounds(filter_text: str, today: date | None = None,
+                  payday: int | None = None) -> tuple[date | None, date]:
+    """Return the inclusive date window for a canonical dashboard filter.
+
+    "1 Ay" is the user's own month when they set a pay day other than the
+    1st: it runs from the last pay day to today.
+    """
     end = today or date.today()
+    if filter_text == "1 Ay":
+        if payday is None:
+            from utils import preferences
+
+            payday = preferences.current().payday
+        if payday and payday != 1:
+            from services.payday_service import last_payday
+
+            return last_payday(end, payday), end
     days = PERIOD_DAYS.get(filter_text)
     if days is None:
         return None, end

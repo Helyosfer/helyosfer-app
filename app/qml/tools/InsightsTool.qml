@@ -31,7 +31,7 @@ Column {
                     text: qsTr("Financial health")
                     color: Theme.text
                     font.family: Theme.uiFont
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.size(13)
                     font.weight: Font.DemiBold
                 }
 
@@ -43,7 +43,7 @@ Column {
                         value: insights.score
                         color: Theme.text
                         font.family: Theme.displayFont
-                        font.pixelSize: 44
+                        font.pixelSize: Theme.size(44)
                         font.weight: Font.Light
                     }
                     Text {
@@ -51,7 +51,7 @@ Column {
                         text: qsTr("out of 100") + "  ·  " + insights.scoreLabel
                         color: Theme.muted
                         font.family: Theme.uiFont
-                        font.pixelSize: 13
+                        font.pixelSize: Theme.size(13)
                     }
                 }
 
@@ -89,7 +89,7 @@ Column {
                                 text: part.modelData.label + "  ·  " + part.modelData.weight
                                 color: Theme.muted
                                 font.family: Theme.uiFont
-                                font.pixelSize: 12
+                                font.pixelSize: Theme.size(12)
                             }
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
@@ -97,7 +97,7 @@ Column {
                                 text: part.modelData.value + "   " + part.modelData.points
                                 color: Theme.text
                                 font.family: Theme.dataFont
-                                font.pixelSize: 12
+                                font.pixelSize: Theme.size(12)
                             }
                         }
                     }
@@ -108,7 +108,7 @@ Column {
                     text: insights.healthNote
                     color: Theme.faint
                     font.family: Theme.uiFont
-                    font.pixelSize: 12
+                    font.pixelSize: Theme.size(12)
                     wrapMode: Text.WordWrap
                 }
             }
@@ -126,7 +126,7 @@ Column {
                     text: qsTr("Month-end forecast")
                     color: Theme.text
                     font.family: Theme.uiFont
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.size(13)
                     font.weight: Font.DemiBold
                 }
                 Text {
@@ -134,7 +134,7 @@ Column {
                     text: insights.forecastBalance
                     color: Theme.text
                     font.family: Theme.displayFont
-                    font.pixelSize: 28
+                    font.pixelSize: Theme.size(28)
                     font.weight: Font.Light
                 }
                 Text {
@@ -142,14 +142,14 @@ Column {
                     text: insights.forecastChange
                     color: Theme.direction(insights.forecastDirection)
                     font.family: Theme.dataFont
-                    font.pixelSize: 12
+                    font.pixelSize: Theme.size(12)
                 }
                 Text {
                     width: parent.width
                     text: insights.forecastNote
                     color: Theme.faint
                     font.family: Theme.uiFont
-                    font.pixelSize: 12
+                    font.pixelSize: Theme.size(12)
                     wrapMode: Text.WordWrap
                 }
             }
@@ -168,7 +168,7 @@ Column {
                 text: qsTr("Unusual spending")
                 color: Theme.text
                 font.family: Theme.uiFont
-                font.pixelSize: 13
+                font.pixelSize: Theme.size(13)
                 font.weight: Font.DemiBold
             }
             Text {
@@ -177,7 +177,7 @@ Column {
                 text: qsTr("Nothing stands out from your usual spending in the last 90 days.")
                 color: Theme.faint
                 font.family: Theme.uiFont
-                font.pixelSize: 13
+                font.pixelSize: Theme.size(13)
             }
 
             Repeater {
@@ -200,14 +200,14 @@ Column {
                             text: line.modelData.title + "  ·  " + line.modelData.category
                             color: Theme.text
                             font.family: Theme.uiFont
-                            font.pixelSize: 13
+                            font.pixelSize: Theme.size(13)
                             elide: Text.ElideRight
                         }
                         Text {
                             text: line.modelData.date + "  ·  " + line.modelData.note
                             color: Theme.warn
                             font.family: Theme.uiFont
-                            font.pixelSize: 12
+                            font.pixelSize: Theme.size(12)
                         }
                     }
                     Text {
@@ -218,7 +218,7 @@ Column {
                         text: line.modelData.amount
                         color: Theme.text
                         font.family: Theme.dataFont
-                        font.pixelSize: 13
+                        font.pixelSize: Theme.size(13)
                     }
                     PrimaryButton {
                         id: dismiss
@@ -246,7 +246,7 @@ Column {
                 text: qsTr("Payments that look recurring")
                 color: Theme.text
                 font.family: Theme.uiFont
-                font.pixelSize: 13
+                font.pixelSize: Theme.size(13)
                 font.weight: Font.DemiBold
             }
             Text {
@@ -255,7 +255,7 @@ Column {
                 text: qsTr("No repeating payments were found that you are not already tracking.")
                 color: Theme.faint
                 font.family: Theme.uiFont
-                font.pixelSize: 13
+                font.pixelSize: Theme.size(13)
             }
 
             Repeater {
@@ -278,7 +278,7 @@ Column {
                             text: row.modelData.name + "  ·  " + row.modelData.category
                             color: Theme.text
                             font.family: Theme.uiFont
-                            font.pixelSize: 13
+                            font.pixelSize: Theme.size(13)
                             elide: Text.ElideRight
                         }
                         Text {
@@ -286,7 +286,7 @@ Column {
                                 + "  ·  " + row.modelData.monthly
                             color: Theme.muted
                             font.family: Theme.uiFont
-                            font.pixelSize: 12
+                            font.pixelSize: Theme.size(12)
                         }
                     }
                     Text {
@@ -297,7 +297,7 @@ Column {
                         text: row.modelData.amount
                         color: Theme.text
                         font.family: Theme.dataFont
-                        font.pixelSize: 13
+                        font.pixelSize: Theme.size(13)
                     }
                     Row {
                         id: actions

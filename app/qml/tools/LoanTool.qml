@@ -32,7 +32,7 @@ Column {
                     text: qsTr("Loan")
                     color: Theme.text
                     font.family: Theme.uiFont
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.size(13)
                     font.weight: Font.DemiBold
                 }
                 Text {
@@ -40,7 +40,7 @@ Column {
                     text: qsTr("Monthly installment and total cost of a fixed-rate loan.")
                     color: Theme.muted
                     font.family: Theme.uiFont
-                    font.pixelSize: 12
+                    font.pixelSize: Theme.size(12)
                 }
             }
 
@@ -119,7 +119,7 @@ Column {
                     text: qsTr("An allocation fee (0,5 % plus tax) and life insurance (about 0,8 %) are deducted up front. Add anything else the bank charges below.")
                     color: Theme.muted
                     font.family: Theme.uiFont
-                    font.pixelSize: 12
+                    font.pixelSize: Theme.size(12)
                     wrapMode: Text.WordWrap
                 }
 
@@ -197,7 +197,7 @@ Column {
                                 text: chargeRow.modelData.name + "  ·  " + chargeRow.modelData.detail
                                 color: Theme.text
                                 font.family: Theme.uiFont
-                                font.pixelSize: 13
+                                font.pixelSize: Theme.size(13)
                             }
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
@@ -206,7 +206,7 @@ Column {
                                 text: chargeRow.modelData.amount
                                 color: Theme.text
                                 font.family: Theme.dataFont
-                                font.pixelSize: 13
+                                font.pixelSize: Theme.size(13)
                             }
                             PrimaryButton {
                                 id: removeCharge
@@ -254,7 +254,7 @@ Column {
                     text: qsTr("Deducted up front")
                     color: Theme.muted
                     font.family: Theme.uiFont
-                    font.pixelSize: 12
+                    font.pixelSize: Theme.size(12)
                 }
                 Repeater {
                     model: loan.deductions
@@ -269,7 +269,7 @@ Column {
                             text: deduction.modelData.label
                             color: Theme.text
                             font.family: Theme.uiFont
-                            font.pixelSize: 12
+                            font.pixelSize: Theme.size(12)
                         }
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
@@ -277,7 +277,7 @@ Column {
                             text: deduction.modelData.value
                             color: Theme.text
                             font.family: Theme.dataFont
-                            font.pixelSize: 12
+                            font.pixelSize: Theme.size(12)
                         }
                     }
                 }
@@ -324,7 +324,7 @@ Column {
                     text: loan.note
                     color: Theme.up
                     font.family: Theme.uiFont
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.size(13)
                 }
             }
         }
@@ -362,7 +362,7 @@ Column {
                 text: qsTr("Repayment schedule")
                 color: Theme.text
                 font.family: Theme.uiFont
-                font.pixelSize: 13
+                font.pixelSize: Theme.size(13)
                 font.weight: Font.DemiBold
             }
 
@@ -377,7 +377,7 @@ Column {
                         text: modelData.label
                         color: Theme.muted
                         font.family: Theme.uiFont
-                        font.pixelSize: 12
+                        font.pixelSize: Theme.size(12)
                     }
                 }
             }
@@ -409,7 +409,7 @@ Column {
                                 text: line.modelData[modelData.key]
                                 color: modelData.left ? Theme.faint : Theme.text
                                 font.family: Theme.dataFont
-                                font.pixelSize: 12
+                                font.pixelSize: Theme.size(12)
                             }
                         }
                     }

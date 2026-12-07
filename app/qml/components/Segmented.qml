@@ -77,7 +77,7 @@ Rectangle {
                     color: option.selected ? Theme.text : Theme.muted
                     Behavior on color { ColorAnimation { duration: Theme.fast } }
                     font.family: Theme.uiFont
-                    font.pixelSize: 12
+                    font.pixelSize: Theme.size(12)
                     font.weight: Font.Medium
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter

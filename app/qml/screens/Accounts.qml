@@ -52,14 +52,14 @@ Flickable {
                             text: modelData.label
                             color: Theme.muted
                             font.family: Theme.uiFont
-                            font.pixelSize: 12
+                            font.pixelSize: Theme.size(12)
                         }
                         Counting {
                             value: modelData.value
                             place: "accounts:" + modelData.label
                             color: modelData.tone < 0 ? Theme.down : modelData.tone > 0 ? Theme.up : Theme.text
                             font.family: Theme.displayFont
-                            font.pixelSize: 26
+                            font.pixelSize: Theme.size(26)
                             font.weight: Font.Light
                         }
                     }
@@ -82,7 +82,7 @@ Flickable {
             text: qsTr("No accounts yet. Add the account you use most to get started.")
             color: Theme.faint
             font.family: Theme.uiFont
-            font.pixelSize: 13
+            font.pixelSize: Theme.size(13)
         }
 
         // -- Account cards --------------------------------------------------
@@ -132,7 +132,7 @@ Flickable {
                                     text: card.modelData.name
                                     color: Theme.text
                                     font.family: Theme.uiFont
-                                    font.pixelSize: 15
+                                    font.pixelSize: Theme.size(15)
                                     font.weight: Font.DemiBold
                                 }
                                 Text {
@@ -140,7 +140,7 @@ Flickable {
                                         + (card.modelData.frozen ? "  ·  " + qsTr("Frozen") : "")
                                     color: card.modelData.frozen ? Theme.warn : Theme.muted
                                     font.family: Theme.uiFont
-                                    font.pixelSize: 12
+                                    font.pixelSize: Theme.size(12)
                                 }
                             }
                             Text {
@@ -151,7 +151,7 @@ Flickable {
                                     + "•••• " + card.modelData.lastFour
                                 color: Theme.muted
                                 font.family: Theme.dataFont
-                                font.pixelSize: 12
+                                font.pixelSize: Theme.size(12)
                             }
                         }
 
@@ -168,7 +168,7 @@ Flickable {
                                     place: "account:" + card.modelData.id
                                     color: Theme.text
                                     font.family: Theme.displayFont
-                                    font.pixelSize: 28
+                                    font.pixelSize: Theme.size(28)
                                     font.weight: Font.Light
                                 }
                                 Text {
@@ -177,7 +177,7 @@ Flickable {
                                     text: qsTr("owed of %1").arg(card.modelData.limitText)
                                     color: Theme.muted
                                     font.family: Theme.uiFont
-                                    font.pixelSize: 12
+                                    font.pixelSize: Theme.size(12)
                                 }
                             }
 
@@ -203,7 +203,7 @@ Flickable {
                                        ? "  ·  " + qsTr("statement on day %1").arg(card.modelData.statementDay) : "")
                                 color: Theme.muted
                                 font.family: Theme.uiFont
-                                font.pixelSize: 12
+                                font.pixelSize: Theme.size(12)
                             }
                         }
 
@@ -216,7 +216,7 @@ Flickable {
                                 text: qsTr("No transactions yet.")
                                 color: Theme.faint
                                 font.family: Theme.uiFont
-                                font.pixelSize: 12
+                                font.pixelSize: Theme.size(12)
                             }
 
                             Repeater {
@@ -235,7 +235,7 @@ Flickable {
                                         text: line.modelData.date
                                         color: Theme.faint
                                         font.family: Theme.dataFont
-                                        font.pixelSize: 11
+                                        font.pixelSize: Theme.size(11)
                                     }
                                     Text {
                                         anchors.verticalCenter: parent.verticalCenter
@@ -245,7 +245,7 @@ Flickable {
                                         text: line.modelData.title
                                         color: Theme.text
                                         font.family: Theme.uiFont
-                                        font.pixelSize: 12
+                                        font.pixelSize: Theme.size(12)
                                         elide: Text.ElideRight
                                     }
                                     Text {
@@ -255,7 +255,7 @@ Flickable {
                                         text: line.modelData.amount
                                         color: line.modelData.income ? Theme.up : Theme.text
                                         font.family: Theme.dataFont
-                                        font.pixelSize: 12
+                                        font.pixelSize: Theme.size(12)
                                     }
                                 }
                             }
@@ -275,7 +275,7 @@ Flickable {
                                     text: qsTr("Installment purchases")
                                     color: Theme.muted
                                     font.family: Theme.uiFont
-                                    font.pixelSize: 12
+                                    font.pixelSize: Theme.size(12)
                                     font.weight: Font.DemiBold
                                 }
                                 Text {
@@ -284,7 +284,7 @@ Flickable {
                                     text: qsTr("%1 still to be billed").arg(card.modelData.installmentsLeftText)
                                     color: Theme.muted
                                     font.family: Theme.uiFont
-                                    font.pixelSize: 12
+                                    font.pixelSize: Theme.size(12)
                                 }
                             }
 
@@ -311,7 +311,7 @@ Flickable {
                                         text: plan.modelData.progress
                                         color: Theme.faint
                                         font.family: Theme.dataFont
-                                        font.pixelSize: 11
+                                        font.pixelSize: Theme.size(11)
                                     }
                                     Text {
                                         anchors.verticalCenter: parent.verticalCenter
@@ -321,7 +321,7 @@ Flickable {
                                         text: plan.modelData.title + "  ·  " + qsTr("next %1").arg(plan.modelData.next)
                                         color: Theme.text
                                         font.family: Theme.uiFont
-                                        font.pixelSize: 12
+                                        font.pixelSize: Theme.size(12)
                                         elide: Text.ElideRight
                                     }
                                     Text {
@@ -331,7 +331,7 @@ Flickable {
                                         text: qsTr("%1 a month").arg(plan.modelData.monthlyText)
                                         color: Theme.text
                                         font.family: Theme.dataFont
-                                        font.pixelSize: 12
+                                        font.pixelSize: Theme.size(12)
                                     }
                                     // Opens the purchase the plan belongs to.
                                     MouseArea {

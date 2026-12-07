@@ -11,7 +11,8 @@ UPCOMING_WINDOW_DAYS = 7
 PENDING, RECURRING, DEBT, SAVING = "pending", "recurring", "debt", "saving"
 
 
-def collect_upcoming(today: datetime.date | None = None) -> list[dict]:
+def collect_upcoming(today: datetime.date | None = None,
+                     window_days: int = UPCOMING_WINDOW_DAYS) -> list[dict]:
     """Returns [{kind, name, date, amount, income, automatic}], soonest first.
 
     A recurring payment whose stored date cannot be read is left out rather
@@ -39,7 +40,7 @@ def collect_upcoming(today: datetime.date | None = None) -> list[dict]:
             due = datetime.date.fromisoformat(str(raw_due)[:10])
         except (TypeError, ValueError):
             continue
-        if (due - today).days > UPCOMING_WINDOW_DAYS:
+        if (due - today).days > window_days:
             continue
         items.append({
             "kind": RECURRING,
@@ -50,17 +51,18 @@ def collect_upcoming(today: datetime.date | None = None) -> list[dict]:
             "automatic": bool(payment.get("auto_deduct")),
         })
 
-    items.extend(_automatic_debts(today))
-    items.extend(_automatic_savings(today))
+    items.extend(_automatic_debts(today, window_days))
+    items.extend(_automatic_savings(today, window_days))
     items.sort(key=lambda entry: (not entry["date"], entry["date"]))
     return items
 
 
-def _soon(day, today) -> bool:
-    return day is not None and (day - today).days <= UPCOMING_WINDOW_DAYS
+def _soon(day, today, window_days=UPCOMING_WINDOW_DAYS) -> bool:
+    return day is not None and (day - today).days <= window_days
 
 
-def _automatic_debts(today: datetime.date) -> list[dict]:
+def _automatic_debts(today: datetime.date,
+                     window_days: int = UPCOMING_WINDOW_DAYS) -> list[dict]:
     """The next instalment of every debt that is paid automatically."""
     from database.db import get_active_debts
     from services.scheduled_service import next_debt_day
@@ -68,7 +70,7 @@ def _automatic_debts(today: datetime.date) -> list[dict]:
     items = []
     for debt in get_active_debts():
         day = next_debt_day(debt, today)
-        if not _soon(day, today):
+        if not _soon(day, today, window_days):
             continue
         items.append({
             "kind": DEBT,
@@ -81,7 +83,8 @@ def _automatic_debts(today: datetime.date) -> list[dict]:
     return items
 
 
-def _automatic_savings(today: datetime.date) -> list[dict]:
+def _automatic_savings(today: datetime.date,
+                       window_days: int = UPCOMING_WINDOW_DAYS) -> list[dict]:
     """The next contribution of every savings goal that has one."""
     from services.savings_auto_service import get_contributions, next_day
     from services.savings_service import STATUS_COMPLETED, SavingsService
@@ -97,7 +100,7 @@ def _automatic_savings(today: datetime.date) -> list[dict]:
             continue
         day = next_day(plan, today)
         needed = float(goal["target_amount"]) - float(goal["current_amount"])
-        if not _soon(day, today) or needed <= 0:
+        if not _soon(day, today, window_days) or needed <= 0:
             continue
         items.append({
             "kind": SAVING,

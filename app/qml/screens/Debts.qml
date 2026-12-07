@@ -52,7 +52,7 @@ Flickable {
                     text: qsTr("Debts")
                     color: Theme.text
                     font.family: Theme.uiFont
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.size(13)
                     font.weight: Font.DemiBold
                 }
 
@@ -62,7 +62,7 @@ Flickable {
                     text: qsTr("No active debts. Loans and installment debts you add appear here.")
                     color: Theme.faint
                     font.family: Theme.uiFont
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.size(13)
                 }
 
                 Repeater {
@@ -91,7 +91,7 @@ Flickable {
                                     text: row.modelData.name
                                     color: Theme.text
                                     font.family: Theme.uiFont
-                                    font.pixelSize: 14
+                                    font.pixelSize: Theme.size(14)
                                     font.weight: Font.DemiBold
                                     elide: Text.ElideRight
                                     width: parent.width - owed.width - 16
@@ -103,7 +103,7 @@ Flickable {
                                     text: row.modelData.remainingText
                                     color: Theme.text
                                     font.family: Theme.dataFont
-                                    font.pixelSize: 14
+                                    font.pixelSize: Theme.size(14)
                                 }
                             }
 
@@ -129,7 +129,7 @@ Flickable {
                                            : qsTr("automatic on day %1").arg(row.modelData.autoPayDay)))
                                 color: Theme.muted
                                 font.family: Theme.uiFont
-                                font.pixelSize: 12
+                                font.pixelSize: Theme.size(12)
                             }
                         }
 
@@ -174,7 +174,7 @@ Flickable {
                     text: qsTr("Pending transactions")
                     color: Theme.text
                     font.family: Theme.uiFont
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.size(13)
                     font.weight: Font.DemiBold
                 }
 
@@ -184,7 +184,7 @@ Flickable {
                     text: qsTr("Nothing is waiting. Transactions saved with a future date appear here until that day.")
                     color: Theme.faint
                     font.family: Theme.uiFont
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.size(13)
                 }
 
                 Repeater {
@@ -205,7 +205,7 @@ Flickable {
                             text: line.modelData.due
                             color: Theme.muted
                             font.family: Theme.dataFont
-                            font.pixelSize: 12
+                            font.pixelSize: Theme.size(12)
                         }
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
@@ -216,7 +216,7 @@ Flickable {
                                 + (line.modelData.account.length > 0 ? "  ·  " + line.modelData.account : "")
                             color: Theme.text
                             font.family: Theme.uiFont
-                            font.pixelSize: 13
+                            font.pixelSize: Theme.size(13)
                             elide: Text.ElideRight
                         }
                         Text {
@@ -227,7 +227,7 @@ Flickable {
                             text: line.modelData.amount
                             color: line.modelData.income ? Theme.up : Theme.text
                             font.family: Theme.dataFont
-                            font.pixelSize: 13
+                            font.pixelSize: Theme.size(13)
                         }
                         Row {
                             id: lineActions

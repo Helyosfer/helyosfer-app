@@ -28,7 +28,7 @@ Column {
                     text: heading
                     color: Theme.text
                     font.family: Theme.uiFont
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.size(13)
                     font.weight: Font.DemiBold
                 }
                 Text {
@@ -36,7 +36,7 @@ Column {
                     text: summary
                     color: Theme.muted
                     font.family: Theme.uiFont
-                    font.pixelSize: 12
+                    font.pixelSize: Theme.size(12)
                     wrapMode: Text.WordWrap
                 }
             }
@@ -178,7 +178,7 @@ Column {
                     text: calc.goalNote
                     color: Theme.up
                     font.family: Theme.uiFont
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.size(13)
                 }
             }
         }
@@ -210,7 +210,7 @@ Column {
                 text: calc.answer
                 color: Theme.text
                 font.family: Theme.displayFont
-                font.pixelSize: 34
+                font.pixelSize: Theme.size(34)
                 font.weight: Font.Light
             }
         }

@@ -315,7 +315,10 @@ class CalculatorController(_Mutating):
             return ""
         if days < 1:
             return ""
-        return f"{default_withholding_percent(days):g}".replace(".", ",")
+        from utils.formatters import current_decimal_separator
+
+        return f"{default_withholding_percent(days):g}".replace(
+            ".", current_decimal_separator())
 
     @Slot(str, str, str, str)
     def interest(self, principal_text, rate_text, days_text, withholding_text=""):
@@ -331,7 +334,10 @@ class CalculatorController(_Mutating):
                 read_count(days_text, say("number of days"), 1, 36500),
                 withholding,
             )
-            share = f"{result['withholding_percent']:g}".replace(".", ",")
+            from utils.formatters import current_decimal_separator
+
+            share = f"{result['withholding_percent']:g}".replace(
+                ".", current_decimal_separator())
             self._interest = [
                 {"label": say("Interest after tax"), "value": "+" + money(result["net_interest"]), "tone": 1},
                 {"label": say("At maturity"), "value": money(result["maturity_value"]), "tone": 0},
@@ -426,7 +432,9 @@ class CalculatorController(_Mutating):
             if isinstance(value, complex) or value != value or value in (float("inf"), float("-inf")):
                 raise ValueError
             shown = f"{value:,.10f}".rstrip("0").rstrip(".")
-            self._answer = shown.replace(",", "X").replace(".", ",").replace("X", ".")
+            from utils.formatters import group_number
+
+            self._answer = group_number(shown)
             self._set_message("")
         except (ValueError, SyntaxError, ZeroDivisionError, OverflowError, TypeError):
             self._answer = ""

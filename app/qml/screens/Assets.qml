@@ -48,7 +48,7 @@ Flickable {
                 text: assets.pnlText.length > 0 ? qsTr("Profit or loss") + "  " + assets.pnlText : ""
                 color: Theme.direction(assets.pnlDirection)
                 font.family: Theme.dataFont
-                font.pixelSize: 13
+                font.pixelSize: Theme.size(13)
             }
             Row {
                 anchors.right: parent.right
@@ -62,7 +62,7 @@ Flickable {
                             : qsTr("%1 holdings have no current price and are counted at cost").arg(assets.unpricedCount))
                     color: assets.pricing ? Theme.muted : Theme.warn
                     font.family: Theme.uiFont
-                    font.pixelSize: 12
+                    font.pixelSize: Theme.size(12)
                     SequentialAnimation on opacity {
                         running: assets.pricing && Theme.motion
                         loops: Animation.Infinite
@@ -116,7 +116,7 @@ Flickable {
                                 text: modelData.label
                                 color: Theme.muted
                                 font.family: Theme.uiFont
-                                font.pixelSize: 12
+                                font.pixelSize: Theme.size(12)
                             }
                         }
                     }
@@ -128,7 +128,7 @@ Flickable {
                     text: qsTr("No assets yet. Add shares, gold, currency or crypto to follow their value.")
                     color: Theme.faint
                     font.family: Theme.uiFont
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.size(13)
                 }
 
                 Repeater {
@@ -153,7 +153,7 @@ Flickable {
                                 text: row.modelData.name
                                 color: Theme.text
                                 font.family: Theme.uiFont
-                                font.pixelSize: 14
+                                font.pixelSize: Theme.size(14)
                                 font.weight: Font.DemiBold
                                 elide: Text.ElideRight
                             }
@@ -161,7 +161,7 @@ Flickable {
                                 text: row.modelData.code + "  ·  " + row.modelData.kind
                                 color: Theme.muted
                                 font.family: Theme.uiFont
-                                font.pixelSize: 12
+                                font.pixelSize: Theme.size(12)
                             }
                         }
 
@@ -192,7 +192,7 @@ Flickable {
                                         : modelData.tone === 2 ? Theme.faint
                                         : modelData.tone === 3 ? Theme.muted : Theme.text
                                     font.family: Theme.dataFont
-                                    font.pixelSize: 13
+                                    font.pixelSize: Theme.size(13)
                                 }
                             }
                             Item {
@@ -225,7 +225,7 @@ Flickable {
                     text: qsTr("Purchases and sales")
                     color: Theme.text
                     font.family: Theme.uiFont
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.size(13)
                     font.weight: Font.DemiBold
                 }
 
@@ -245,7 +245,7 @@ Flickable {
                             text: line.modelData.date
                             color: Theme.faint
                             font.family: Theme.dataFont
-                            font.pixelSize: 12
+                            font.pixelSize: Theme.size(12)
                         }
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
@@ -255,7 +255,7 @@ Flickable {
                             text: line.modelData.title
                             color: Theme.text
                             font.family: Theme.uiFont
-                            font.pixelSize: 13
+                            font.pixelSize: Theme.size(13)
                             elide: Text.ElideRight
                         }
                         Text {
@@ -265,7 +265,7 @@ Flickable {
                             text: line.modelData.amount
                             color: line.modelData.income ? Theme.up : Theme.text
                             font.family: Theme.dataFont
-                            font.pixelSize: 13
+                            font.pixelSize: Theme.size(13)
                         }
                     }
                 }

@@ -121,7 +121,9 @@ def percent(value: float, digits: int = 0, signed: bool = False) -> str:
 
     With `signed` the sign leads in both: "+5,9 %" and "+%5,9".
     """
-    number = f"{abs(value):.{digits}f}".replace(".", ",")
+    from utils.formatters import current_decimal_separator
+
+    number = f"{abs(value):.{digits}f}".replace(".", current_decimal_separator())
     sign = ("−" if value < 0 else "+") if signed else ("−" if value < 0 else "")
     return f"{sign}%{number}" if _current == TURKISH else f"{sign}{number} %"
 

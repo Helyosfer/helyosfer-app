@@ -36,7 +36,7 @@ Column {
         visible: root.label.length > 0
         color: Theme.muted
         font.family: Theme.uiFont
-        font.pixelSize: 12
+        font.pixelSize: Theme.size(12)
     }
 
     ComboBox {
@@ -50,7 +50,7 @@ Column {
         Accessible.name: root.label.length > 0 ? root.label : root.placeholder
         onModelChanged: root.restore()
         font.family: Theme.uiFont
-        font.pixelSize: 14
+        font.pixelSize: Theme.size(14)
 
         contentItem: Text {
             leftPadding: 12
@@ -67,7 +67,7 @@ Column {
             anchors.verticalCenter: parent.verticalCenter
             text: ""
             font.family: Theme.iconFont
-            font.pixelSize: 10
+            font.pixelSize: Theme.size(10)
             color: Theme.muted
         }
 

@@ -101,7 +101,6 @@ TEXT = {
     "yearly return": "yıllık getiri",
     "Enter the {0}.": "Lütfen {0} girin.",
     "The {0} is too large.": "Girilen {0} çok büyük.",
-    "The {0} must be greater than 0.": "Girilen {0} 0'dan büyük olmalı.",
     "That date is too far in the past.": "Bu tarih çok eskide kalıyor.",
     "{0} past payments will be recorded as soon as this is saved.":
         "Kaydeder kaydetmez geçmişe ait {0} ödeme işlenecek.",
@@ -813,4 +812,98 @@ TEXT = {
     "Net liquid position": "Net likit durum",
     "Click a category to see its transactions": "İşlemlerini görmek için bir kategoriye tıklayın",
     "No transactions in this category yet.": "Bu kategoride henüz işlem yok.",
+
+    # -- preferences -------------------------------------------------------
+    "Budget left this month":
+        "Bu ay kalan bütçe",
+    "%1 spent of %2 planned":
+        "Planlanan %2 bütçenin %1 kadarı harcandı",
+    "Next pay day":
+        "Sonraki maaş günü",
+    "Free to spend until then":
+        "O güne kadar harcanabilir",
+    "A day":
+        "Günlük",
+    "Text size":
+        "Yazı boyutu",
+    "Makes every text in the application larger.":
+        "Uygulamadaki bütün yazıları büyütür.",
+    "Number format":
+        "Sayı biçimi",
+    "How amounts are written and typed. Either mark starts the decimals when you type.":
+        "Tutarların nasıl yazıldığı ve girildiği. Yazarken iki işaretten biri de küsuratı başlatır.",
+    "Pay day":
+        "Maaş günü",
+    "The day your month starts. The overview's month, the month-end forecast and the pay-day card follow it.":
+        "Ayınızın başladığı gün. Genel bakıştaki ay, ay sonu tahmini ve maaş günü kartı buna göre hesaplanır.",
+    "Opens on":
+        "Açılışta gösterilen dönem",
+    "The period the overview shows first.":
+        "Genel bakışın ilk gösterdiği dönem.",
+    "Cards on the overview, in this order. Turn one off to hide it.":
+        "Genel bakıştaki kartlar, bu sırayla. Gizlemek için kapatın.",
+    "Move up":
+        "Yukarı taşı",
+    "Move down":
+        "Aşağı taşı",
+    "Lock automatically":
+        "Otomatik kilitle",
+    "Locks Helyosfer when it has not been used for a while.":
+        "Bir süre kullanılmadığında Helyosfer'i kilitler.",
+    "Lock when minimized":
+        "Simge durumuna küçültülünce kilitle",
+    "Locks as soon as the window is minimized or Windows is locked.":
+        "Pencere küçültüldüğü ya da Windows kilitlendiği anda kilitler.",
+    "Reminders":
+        "Hatırlatıcılar",
+    "Remind me of what falls due":
+        "Vadesi gelenleri hatırlat",
+    "A notice when Helyosfer opens, and while it is open, for payments, card statements and goals falling behind.":
+        "Helyosfer açılırken ve açıkken ödemeler, kart ekstreleri ve geride kalan hedefler için bildirim.",
+    "How many days before":
+        "Kaç gün önce",
+    "Investments and planning":
+        "Yatırım ve planlama",
+    "Gold in a coin (grams of 24 carat)":
+        "Sikkedeki altın (24 ayar gram)",
+    "Quarter, half and full coins are priced at the gram price times these. Change them to match what your jeweller pays.":
+        "Çeyrek, yarım ve tam altın gram fiyatının bu katsayılarla çarpımıyla fiyatlanır. Kuyumcunuzun fiyatına uydurmak için değiştirin.",
+    "Quarter":
+        "Çeyrek",
+    "Half":
+        "Yarım",
+    "Full":
+        "Tam",
+    "Reset":
+        "Sıfırla",
+    "Carry unused budget over":
+        "Kalan bütçeyi sonraki aya aktar",
+    "What is left of a category's plan is added to the next month's plan, and an overspend is taken from it.":
+        "Bir kategoride harcanmayan tutar sonraki ayın planına eklenir, aşılan tutar ondan düşülür.",
+    "{0} of {1}":
+        "{1} hedefin {0} kadarı",
+    "Balance and chart":
+        "Bakiye ve grafik",
+    "Days to pay day":
+        "Maaş gününe kalan",
+    "Off":
+        "Kapalı",
+    "Every week":
+        "Her hafta",
+    "Normal":
+        "Olağan",
+    "Large":
+        "Büyük",
+    "Larger":
+        "Daha büyük",
+    "That setting could not be saved.":
+        "Bu ayar kaydedilemedi.",
+    "Never":
+        "Hiçbir zaman",
+    "After 1 minute":
+        "1 dakika sonra",
+    "After {0} minutes":
+        "{0} dakika sonra",
+    "Enter the grams of gold as a number, for example 1,604.":
+        "Gram altın miktarını sayı olarak girin; örneğin 1,604.",
 }

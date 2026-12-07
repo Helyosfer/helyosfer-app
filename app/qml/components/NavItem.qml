@@ -30,14 +30,14 @@ AbstractButton {
             anchors.verticalCenter: parent.verticalCenter
             text: control.glyph
             font.family: Theme.iconFont
-            font.pixelSize: 15
+            font.pixelSize: Theme.size(15)
             color: control.selected ? Theme.accent : Theme.muted
         }
         Text {
             anchors.verticalCenter: parent.verticalCenter
             text: control.text
             font.family: Theme.uiFont
-            font.pixelSize: 13
+            font.pixelSize: Theme.size(13)
             font.weight: Font.Medium
             color: control.selected || control.hovered ? Theme.text : Theme.muted
         }

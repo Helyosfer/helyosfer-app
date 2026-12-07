@@ -45,10 +45,10 @@ MAX_INTEGER_DIGITS = 12
 def _digits_and_decimal(text):
     """Turns text into (integer_digit_string, decimal_digit_string | None)."""
     raw = str(text or "")
+    mark = current_decimal_separator()
 
-
-    if DECIMAL_SEPARATOR in raw:
-        integer_part, _, decimal_part = raw.partition(DECIMAL_SEPARATOR)
+    if mark in raw:
+        integer_part, _, decimal_part = raw.partition(mark)
         return (
             re.sub(r"\D", "", integer_part),
             re.sub(r"\D", "", decimal_part)[:MAX_DECIMALS],
@@ -166,6 +166,10 @@ def current_decimal_separator():
     return _decimal_separator
 
 
+def current_group_separator():
+    return "." if _decimal_separator == "," else ","
+
+
 def set_decimal_separator(mark):
     global _decimal_separator
     _decimal_separator = "." if mark == "." else ","
@@ -200,12 +204,12 @@ def format_amount_input(text):
 
     grouped = ""
     if integer_digits:
-        grouped = f"{int(integer_digits):,}".replace(",", GROUP_SEPARATOR)
+        grouped = f"{int(integer_digits):,}".replace(",", current_group_separator())
 
     if decimal_digits is None:
         return grouped
 
-    return f"{grouped or '0'}{DECIMAL_SEPARATOR}{decimal_digits}"
+    return f"{grouped or '0'}{current_decimal_separator()}{decimal_digits}"
 
 
 def format_amount_value(value):
@@ -222,10 +226,13 @@ def format_amount_value(value):
     number = float(value or 0)
     if number < 0:
         raise ValueError("Tutar negatif olamaz.")
-    formatted = f"{number:,.{MAX_DECIMALS}f}"
+    return group_number(f"{number:,.{MAX_DECIMALS}f}")
 
-    return formatted.replace(",", "X").replace(".", DECIMAL_SEPARATOR).replace(
-        "X", GROUP_SEPARATOR)
+
+def group_number(english_text):
+    """'1,234.50' (Python's own grouping) in the user's number format."""
+    return english_text.replace(",", "X").replace(
+        ".", current_decimal_separator()).replace("X", current_group_separator())
 
 
 def canonical_amount_text(text):
@@ -250,10 +257,11 @@ def filter_amount_keystroke(substring, existing_text=""):
     """
     text = str(substring or "")
     current = str(existing_text or "")
-    already_has_decimal = DECIMAL_SEPARATOR in current
+    mark = current_decimal_separator()
+    already_has_decimal = mark in current
 
 
-    integer_part = current.split(DECIMAL_SEPARATOR)[0]
+    integer_part = current.split(mark)[0]
     integer_digits = sum(1 for char in integer_part if char.isdigit())
 
     result = []
@@ -264,9 +272,9 @@ def filter_amount_keystroke(substring, existing_text=""):
             if not already_has_decimal:
                 integer_digits += 1
             result.append(char)
-        elif char in (DECIMAL_SEPARATOR, GROUP_SEPARATOR):
+        elif char in (".", ","):
             if not already_has_decimal:
-                result.append(DECIMAL_SEPARATOR)
+                result.append(mark)
                 already_has_decimal = True
 
     return "".join(result)

@@ -5,7 +5,7 @@ import ".."
 Switch {
     id: control
     font.family: Theme.uiFont
-    font.pixelSize: 13
+    font.pixelSize: Theme.size(13)
     spacing: 10
     padding: 0
 

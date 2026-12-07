@@ -24,7 +24,7 @@ Column {
         visible: root.label.length > 0
         color: Theme.muted
         font.family: Theme.uiFont
-        font.pixelSize: 12
+        font.pixelSize: Theme.size(12)
     }
 
     TextField {

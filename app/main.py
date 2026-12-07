@@ -167,7 +167,13 @@ def build(app: QGuiApplication):
         auth = dashboard = accounts = transactions = debts = recurring = None
         settings = assets = savings = loan = budget = calendar = None
         insights = scenario = history = calc = search = categories = None
+        preferences = None
     else:
+        from app.preferences import PreferencesController
+
+        preferences = PreferencesController(store, app)
+        # A new number format rebuilds the screens, as a new language does.
+        preferences.formatChanged.connect(controller.languageChanged)
         auth_service = AuthService(store)
         auth = AuthController(controller, auth_service, tasks, app)
         dashboard = DashboardController(tasks, app)
@@ -248,6 +254,7 @@ def build(app: QGuiApplication):
         ))
         # Text the controllers hold was built in the old language.
         controller.languageChanged.connect(refresh_all)
+    context.setContextProperty("prefs", preferences)
     context.setContextProperty("auth", auth)
     context.setContextProperty("dashboard", dashboard)
     context.setContextProperty("accounts", accounts)
