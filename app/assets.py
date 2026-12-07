@@ -69,12 +69,15 @@ def format_unit_price(value: float) -> str:
     text = f"{number:.{decimals}f}".rstrip("0")
     if len(text.partition(".")[2]) < 2:
         text = f"{number:.2f}"
-    return text.replace(".", ",")
+    from utils.formatters import current_decimal_separator
+
+    return text.replace(".", current_decimal_separator())
 
 
 def format_quantity(value: float) -> str:
-    text = f"{value:,.8f}".rstrip("0").rstrip(".")
-    return text.replace(",", "X").replace(".", ",").replace("X", ".")
+    from utils.formatters import group_number
+
+    return group_number(f"{value:,.8f}".rstrip("0").rstrip("."))
 
 
 def format_signed_amount(value: float) -> str:

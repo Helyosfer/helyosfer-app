@@ -47,7 +47,7 @@ Popup {
                 text: root.title
                 color: Theme.text
                 font.family: Theme.displayFont
-                font.pixelSize: 20
+                font.pixelSize: Theme.size(20)
                 font.weight: Font.Light
                 wrapMode: Text.WordWrap
             }
@@ -57,7 +57,7 @@ Popup {
                 visible: text.length > 0
                 color: Theme.muted
                 font.family: Theme.uiFont
-                font.pixelSize: 13
+                font.pixelSize: Theme.size(13)
                 wrapMode: Text.WordWrap
             }
         }

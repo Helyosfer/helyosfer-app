@@ -69,7 +69,7 @@ Column {
                         text: modelData.label
                         color: Theme.muted
                         font.family: Theme.uiFont
-                        font.pixelSize: 12
+                        font.pixelSize: Theme.size(12)
                         elide: Text.ElideRight
                     }
                     Counting {
@@ -77,7 +77,7 @@ Column {
                         place: "budget:" + modelData.label
                         color: modelData.tone < 0 ? Theme.down : modelData.tone > 0 ? Theme.up : Theme.text
                         font.family: Theme.displayFont
-                        font.pixelSize: 22
+                        font.pixelSize: Theme.size(22)
                         font.weight: Font.Light
                     }
                 }
@@ -100,7 +100,7 @@ Column {
                     text: qsTr("Spending against the plan")
                     color: Theme.text
                     font.family: Theme.uiFont
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.size(13)
                     font.weight: Font.DemiBold
                 }
                 Text {
@@ -108,7 +108,7 @@ Column {
                     text: qsTr("Click a category to see its transactions")
                     color: Theme.faint
                     font.family: Theme.uiFont
-                    font.pixelSize: 11
+                    font.pixelSize: Theme.size(11)
                 }
             }
 
@@ -153,7 +153,7 @@ Column {
                                 text: row.modelData.category
                                 color: Theme.text
                                 font.family: Theme.uiFont
-                                font.pixelSize: 13
+                                font.pixelSize: Theme.size(13)
                                 font.weight: row.chosen ? Font.DemiBold : Font.Normal
                             }
                             Text {
@@ -163,7 +163,7 @@ Column {
                                 color: row.modelData.over ? Theme.down
                                     : row.modelData.near ? Theme.warn : Theme.muted
                                 font.family: Theme.dataFont
-                                font.pixelSize: 12
+                                font.pixelSize: Theme.size(12)
                             }
                         }
                         Rectangle {
@@ -201,7 +201,7 @@ Column {
                         text: budget.selectedCategoryLabel
                         color: Theme.text
                         font.family: Theme.uiFont
-                        font.pixelSize: 12
+                        font.pixelSize: Theme.size(12)
                         font.weight: Font.DemiBold
                     }
                     PrimaryButton {
@@ -218,7 +218,7 @@ Column {
                     text: qsTr("No transactions in this category yet.")
                     color: Theme.faint
                     font.family: Theme.uiFont
-                    font.pixelSize: 12
+                    font.pixelSize: Theme.size(12)
                 }
 
                 Repeater {
@@ -253,7 +253,7 @@ Column {
                             text: txRow.modelData.date
                             color: Theme.faint
                             font.family: Theme.dataFont
-                            font.pixelSize: 12
+                            font.pixelSize: Theme.size(12)
                         }
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
@@ -263,7 +263,7 @@ Column {
                             text: txRow.modelData.title
                             color: Theme.text
                             font.family: Theme.uiFont
-                            font.pixelSize: 12
+                            font.pixelSize: Theme.size(12)
                             elide: Text.ElideRight
                         }
                         Text {
@@ -273,7 +273,7 @@ Column {
                             text: txRow.modelData.amountText
                             color: Theme.text
                             font.family: Theme.dataFont
-                            font.pixelSize: 12
+                            font.pixelSize: Theme.size(12)
                         }
                     }
                 }
@@ -293,7 +293,7 @@ Column {
                 text: qsTr("Plan items")
                 color: Theme.text
                 font.family: Theme.uiFont
-                font.pixelSize: 13
+                font.pixelSize: Theme.size(13)
                 font.weight: Font.DemiBold
             }
 
@@ -304,7 +304,7 @@ Column {
                 text: qsTr("Nothing planned for this month. Add your expected income and the spending you want to cap.")
                 color: Theme.faint
                 font.family: Theme.uiFont
-                font.pixelSize: 13
+                font.pixelSize: Theme.size(13)
                 wrapMode: Text.WordWrap
             }
 
@@ -330,7 +330,7 @@ Column {
                             + (line.modelData.rollover ? "  ·  " + qsTr("carries over") : "")
                         color: Theme.text
                         font.family: Theme.uiFont
-                        font.pixelSize: 13
+                        font.pixelSize: Theme.size(13)
                         elide: Text.ElideRight
                     }
                     Text {
@@ -341,7 +341,7 @@ Column {
                         text: (line.modelData.income ? "+" : "−") + line.modelData.amountText
                         color: line.modelData.income ? Theme.up : Theme.text
                         font.family: Theme.dataFont
-                        font.pixelSize: 13
+                        font.pixelSize: Theme.size(13)
                     }
                     Row {
                         id: rowActions
@@ -390,7 +390,7 @@ Column {
                             + "  ·  " + qsTr("left out of this month")
                         color: Theme.faint
                         font.family: Theme.uiFont
-                        font.pixelSize: 13
+                        font.pixelSize: Theme.size(13)
                         elide: Text.ElideRight
                     }
                     Text {
@@ -401,7 +401,7 @@ Column {
                         text: (gone.modelData.income ? "+" : "−") + gone.modelData.amountText
                         color: Theme.faint
                         font.family: Theme.dataFont
-                        font.pixelSize: 13
+                        font.pixelSize: Theme.size(13)
                         font.strikeout: true
                     }
                     PrimaryButton {

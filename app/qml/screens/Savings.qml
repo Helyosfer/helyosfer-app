@@ -46,7 +46,7 @@ Flickable {
             text: qsTr("No goals yet. Create one to set money aside for something specific.")
             color: Theme.faint
             font.family: Theme.uiFont
-            font.pixelSize: 13
+            font.pixelSize: Theme.size(13)
         }
 
         Flow {
@@ -76,7 +76,7 @@ Flickable {
                                 text: card.modelData.name
                                 color: Theme.text
                                 font.family: Theme.uiFont
-                                font.pixelSize: 15
+                                font.pixelSize: Theme.size(15)
                                 font.weight: Font.DemiBold
                                 elide: Text.ElideRight
                             }
@@ -87,7 +87,7 @@ Flickable {
                                 text: card.modelData.done ? qsTr("Reached") : card.modelData.due
                                 color: card.modelData.done ? Theme.up : Theme.muted
                                 font.family: Theme.uiFont
-                                font.pixelSize: 12
+                                font.pixelSize: Theme.size(12)
                             }
                         }
 
@@ -99,7 +99,7 @@ Flickable {
                                 place: "goal:" + card.modelData.id
                                 color: Theme.text
                                 font.family: Theme.displayFont
-                                font.pixelSize: 28
+                                font.pixelSize: Theme.size(28)
                                 font.weight: Font.Light
                             }
                             Text {
@@ -107,7 +107,7 @@ Flickable {
                                 text: qsTr("of %1").arg(card.modelData.targetText) + "  ·  " + card.modelData.percent
                                 color: Theme.muted
                                 font.family: Theme.uiFont
-                                font.pixelSize: 12
+                                font.pixelSize: Theme.size(12)
                             }
                         }
 
@@ -133,7 +133,7 @@ Flickable {
                                   + (card.modelData.pace.length > 0 ? "  ·  " + card.modelData.pace : "")
                             color: Theme.muted
                             font.family: Theme.uiFont
-                            font.pixelSize: 12
+                            font.pixelSize: Theme.size(12)
                             wrapMode: Text.WordWrap
                         }
 
@@ -143,7 +143,7 @@ Flickable {
                             text: qsTr("Automatic: %1").arg(card.modelData.autoText)
                             color: Theme.accent
                             font.family: Theme.uiFont
-                            font.pixelSize: 12
+                            font.pixelSize: Theme.size(12)
                             wrapMode: Text.WordWrap
                         }
 

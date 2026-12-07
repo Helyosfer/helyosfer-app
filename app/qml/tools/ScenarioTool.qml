@@ -28,7 +28,7 @@ Column {
                     text: qsTr("What if")
                     color: Theme.text
                     font.family: Theme.uiFont
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.size(13)
                     font.weight: Font.DemiBold
                 }
                 Text {
@@ -36,7 +36,7 @@ Column {
                     text: qsTr("Compare where your balance is heading with a change you are considering. Nothing here is saved.")
                     color: Theme.muted
                     font.family: Theme.uiFont
-                    font.pixelSize: 12
+                    font.pixelSize: Theme.size(12)
                     wrapMode: Text.WordWrap
                 }
             }
@@ -120,14 +120,14 @@ Column {
                             text: modelData.label
                             color: Theme.muted
                             font.family: Theme.uiFont
-                            font.pixelSize: 12
+                            font.pixelSize: Theme.size(12)
                         }
                         Counting {
                             value: modelData.value
                             place: "scenario:" + modelData.label
                             color: modelData.tone === 0 ? Theme.text : Theme.direction(modelData.tone)
                             font.family: Theme.displayFont
-                            font.pixelSize: 24
+                            font.pixelSize: Theme.size(24)
                             font.weight: Font.Light
                         }
                     }
@@ -147,7 +147,7 @@ Column {
                 text: qsTr("The brighter line is the change; the fainter one is how things are now.") + "  " + scenario.note
                 color: Theme.faint
                 font.family: Theme.uiFont
-                font.pixelSize: 12
+                font.pixelSize: Theme.size(12)
                 wrapMode: Text.WordWrap
             }
 
@@ -157,7 +157,7 @@ Column {
                 text: qsTr("With this change the balance drops below zero at some point in the period.")
                 color: Theme.warn
                 font.family: Theme.uiFont
-                font.pixelSize: 13
+                font.pixelSize: Theme.size(13)
                 wrapMode: Text.WordWrap
             }
         }

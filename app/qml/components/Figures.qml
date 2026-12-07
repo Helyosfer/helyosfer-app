@@ -19,7 +19,7 @@ Row {
                 text: modelData.label
                 color: Theme.muted
                 font.family: Theme.uiFont
-                font.pixelSize: 12
+                font.pixelSize: Theme.size(12)
                 elide: Text.ElideRight
             }
             Counting {

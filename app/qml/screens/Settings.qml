@@ -34,7 +34,7 @@ Item {
                 text: setting.title
                 color: Theme.text
                 font.family: Theme.uiFont
-                font.pixelSize: 14
+                font.pixelSize: Theme.size(14)
                 wrapMode: Text.WordWrap
             }
             Text {
@@ -43,7 +43,7 @@ Item {
                 text: setting.detail
                 color: setting.warning ? Theme.warn : Theme.muted
                 font.family: Theme.uiFont
-                font.pixelSize: 12
+                font.pixelSize: Theme.size(12)
                 lineHeight: 1.25
                 wrapMode: Text.WordWrap
             }
@@ -71,7 +71,7 @@ Item {
                 text: heading
                 color: Theme.text
                 font.family: Theme.uiFont
-                font.pixelSize: 13
+                font.pixelSize: Theme.size(13)
                 font.weight: Font.DemiBold
             }
         }
@@ -97,7 +97,7 @@ Item {
                 text: qsTr("Settings")
                 color: Theme.text
                 font.family: Theme.displayFont
-                font.pixelSize: 22
+                font.pixelSize: Theme.size(22)
                 font.weight: Font.Light
             }
 
@@ -118,7 +118,7 @@ Item {
                     text: settings.message.length > 0 ? settings.message : settings.notice
                     color: settings.message.length > 0 ? Theme.down : Theme.text
                     font.family: Theme.uiFont
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.size(13)
                     wrapMode: Text.WordWrap
                 }
             }
@@ -152,6 +152,79 @@ Item {
                         onChosen: function (key) { app.setLanguage(key) }
                     }
                 }
+                SettingRow {
+                    title: qsTr("Text size")
+                    detail: qsTr("Makes every text in the application larger.")
+                    Segmented {
+                        objectName: "textScaleChoice"
+                        model: prefs.textScales
+                        current: prefs.textScaleKey
+                        onChosen: function (key) { prefs.chooseTextScale(key) }
+                    }
+                }
+                SettingRow {
+                    title: qsTr("Number format")
+                    detail: qsTr("How amounts are written and typed. Either mark starts the decimals when you type.")
+                    Segmented {
+                        objectName: "numberFormatChoice"
+                        model: prefs.numberFormats
+                        current: prefs.numberFormat
+                        onChosen: function (key) { prefs.setNumberFormat(key) }
+                    }
+                }
+            }
+
+            Section {
+                heading: qsTr("Overview")
+                SettingRow {
+                    title: qsTr("Pay day")
+                    detail: qsTr("The day your month starts. The overview's month, the month-end forecast and the pay-day card follow it.")
+                    Field {
+                        objectName: "paydayField"
+                        width: 80
+                        text: prefs.payday
+                        placeholder: "1"
+                        onAccepted: prefs.setPayday(parseInt(text) || 1)
+                        input.onEditingFinished: prefs.setPayday(Math.max(1, Math.min(28, parseInt(text) || 1)))
+                    }
+                }
+                SettingRow {
+                    title: qsTr("Opens on")
+                    detail: qsTr("The period the overview shows first.")
+                    Segmented {
+                        model: dashboard ? dashboard.periods : []
+                        current: prefs.defaultPeriod
+                        onChosen: function (key) { prefs.setDefaultPeriod(key) }
+                    }
+                }
+                Repeater {
+                    model: prefs.dashboardCards
+                    SettingRow {
+                        required property var modelData
+                        required property int index
+                        title: modelData.label
+                        detail: index === 0 ? qsTr("Cards on the overview, in this order. Turn one off to hide it.") : ""
+                        PrimaryButton {
+                            compact: true; quiet: true
+                            text: "↑"
+                            enabled: modelData.shown && index > 0
+                            Accessible.name: qsTr("Move up")
+                            onClicked: prefs.moveCard(modelData.key, -1)
+                        }
+                        PrimaryButton {
+                            compact: true; quiet: true
+                            text: "↓"
+                            enabled: modelData.shown && index < prefs.shownCards.length - 1
+                            Accessible.name: qsTr("Move down")
+                            onClicked: prefs.moveCard(modelData.key, 1)
+                        }
+                        Toggle {
+                            checked: modelData.shown
+                            Accessible.name: modelData.label
+                            onToggled: prefs.showCard(modelData.key, checked)
+                        }
+                    }
+                }
             }
 
             Section {
@@ -171,6 +244,88 @@ Item {
                         ? settings.keyProtection + " — " + settings.keyWarning
                         : qsTr("Protected by %1.").arg(settings.keyProtection)
                     warning: settings.keyWarning.length > 0
+                }
+                SettingRow {
+                    title: qsTr("Lock automatically")
+                    detail: qsTr("Locks Helyosfer when it has not been used for a while.")
+                    Choice {
+                        objectName: "autoLockChoice"
+                        width: 180
+                        model: prefs.autoLockOptions
+                        Component.onCompleted: select(prefs.autoLockMinutes)
+                        onCurrentKeyChanged: if (currentKey !== undefined && currentKey !== prefs.autoLockMinutes) prefs.setAutoLockMinutes(currentKey)
+                    }
+                }
+                SettingRow {
+                    title: qsTr("Lock when minimized")
+                    detail: qsTr("Locks as soon as the window is minimized or Windows is locked.")
+                    Toggle {
+                        checked: prefs.lockOnMinimize
+                        onToggled: prefs.setLockOnMinimize(checked)
+                    }
+                }
+            }
+
+            Section {
+                heading: qsTr("Reminders")
+                SettingRow {
+                    title: qsTr("Remind me of what falls due")
+                    detail: qsTr("A notice when Helyosfer opens, and while it is open, for payments, card statements and goals falling behind.")
+                    Toggle {
+                        objectName: "remindersToggle"
+                        checked: prefs.reminders
+                        onToggled: prefs.setReminders(checked)
+                    }
+                }
+                SettingRow {
+                    title: qsTr("How many days before")
+                    visible: prefs.reminders
+                    Field {
+                        width: 80
+                        text: prefs.reminderDays
+                        placeholder: "3"
+                        input.onEditingFinished: prefs.setReminderDays(Math.max(0, Math.min(14, parseInt(text) || 0)))
+                    }
+                }
+            }
+
+            Section {
+                heading: qsTr("Investments and planning")
+                SettingRow {
+                    title: qsTr("Gold in a coin (grams of 24 carat)")
+                    detail: qsTr("Quarter, half and full coins are priced at the gram price times these. Change them to match what your jeweller pays.")
+                    Field {
+                        width: 70; label: qsTr("Quarter")
+                        text: prefs.goldMultipliers["GOLD-CEYREK"] || ""
+                        input.onEditingFinished: prefs.setGoldMultiplier("GOLD-CEYREK", text)
+                    }
+                    Field {
+                        width: 70; label: qsTr("Half")
+                        text: prefs.goldMultipliers["GOLD-YARIM"] || ""
+                        input.onEditingFinished: prefs.setGoldMultiplier("GOLD-YARIM", text)
+                    }
+                    Field {
+                        width: 70; label: qsTr("Full")
+                        text: prefs.goldMultipliers["GOLD-TAM"] || ""
+                        input.onEditingFinished: prefs.setGoldMultiplier("GOLD-TAM", text)
+                    }
+                    PrimaryButton {
+                        compact: true; quiet: true
+                        text: qsTr("Reset")
+                        onClicked: prefs.resetGoldMultipliers()
+                    }
+                }
+                SettingRow {
+                    title: qsTr("Carry unused budget over")
+                    detail: qsTr("What is left of a category's plan is added to the next month's plan, and an overspend is taken from it.")
+                    Toggle {
+                        checked: prefs.budgetRollover
+                        onToggled: prefs.setBudgetRollover(checked)
+                    }
+                }
+                Notice {
+                    width: parent.width
+                    text: prefs.message
                 }
             }
 
@@ -238,7 +393,7 @@ Item {
                         text: qsTr("Essential categories are counted as needs in summaries and the health score; the rest as extras.")
                         color: Theme.muted
                         font.family: Theme.uiFont
-                        font.pixelSize: 12
+                        font.pixelSize: Theme.size(12)
                         wrapMode: Text.WordWrap
                     }
                     Segmented {
@@ -274,7 +429,7 @@ Item {
                             text: categoryRow.modelData.name
                             color: Theme.text
                             font.family: Theme.uiFont
-                            font.pixelSize: 13
+                            font.pixelSize: Theme.size(13)
                             elide: Text.ElideRight
                         }
                         Row {

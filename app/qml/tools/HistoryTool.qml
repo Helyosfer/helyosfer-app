@@ -21,7 +21,7 @@ Column {
                     text: qsTr("Past balance")
                     color: Theme.text
                     font.family: Theme.uiFont
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.size(13)
                     font.weight: Font.DemiBold
                 }
                 Text {
@@ -29,7 +29,7 @@ Column {
                     text: qsTr("What your accounts held at the end of a past day, and what has moved the balance since.")
                     color: Theme.muted
                     font.family: Theme.uiFont
-                    font.pixelSize: 12
+                    font.pixelSize: Theme.size(12)
                     wrapMode: Text.WordWrap
                 }
             }
@@ -90,14 +90,14 @@ Column {
                             text: modelData.label
                             color: Theme.muted
                             font.family: Theme.uiFont
-                            font.pixelSize: 12
+                            font.pixelSize: Theme.size(12)
                         }
                         Counting {
                             value: modelData.value
                             place: "history:" + modelData.label
                             color: Theme.text
                             font.family: Theme.displayFont
-                            font.pixelSize: 26
+                            font.pixelSize: Theme.size(26)
                             font.weight: Font.Light
                         }
                     }
@@ -108,7 +108,7 @@ Column {
                 text: history.changeText
                 color: Theme.direction(history.changeDirection)
                 font.family: Theme.dataFont
-                font.pixelSize: 12
+                font.pixelSize: Theme.size(12)
             }
 
             Column {
@@ -119,7 +119,7 @@ Column {
                     text: qsTr("Nothing has moved the balance since that day.")
                     color: Theme.faint
                     font.family: Theme.uiFont
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.size(13)
                 }
 
                 Repeater {
@@ -136,7 +136,7 @@ Column {
                             text: line.modelData.label + "  ·  " + line.modelData.count
                             color: Theme.text
                             font.family: Theme.uiFont
-                            font.pixelSize: 13
+                            font.pixelSize: Theme.size(13)
                         }
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
@@ -144,7 +144,7 @@ Column {
                             text: line.modelData.amount
                             color: line.modelData.positive ? Theme.up : Theme.text
                             font.family: Theme.dataFont
-                            font.pixelSize: 13
+                            font.pixelSize: Theme.size(13)
                         }
                     }
                 }

@@ -34,7 +34,7 @@ Flickable {
                 text: qsTr("Tools")
                 color: Theme.text
                 font.family: Theme.displayFont
-                font.pixelSize: 22
+                font.pixelSize: Theme.size(22)
                 font.weight: Font.Light
             }
             Segmented {

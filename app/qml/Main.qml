@@ -18,6 +18,7 @@ ApplicationWindow {
 
     Binding { target: Theme; property: "dark"; value: app.dark }
     Binding { target: Theme; property: "motion"; value: app.motion }
+    Binding { target: Theme; property: "textScale"; value: prefs ? prefs.textScale : 1.0 }
 
     // A change of theme fades from the old page color instead of snapping.
     Rectangle {

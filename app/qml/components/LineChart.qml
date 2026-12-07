@@ -94,7 +94,7 @@ Item {
                        ? root.labels[root.pointed] + "   " : "") + parent.parts[0] + parent.parts[1]
                 color: Theme.text
                 font.family: Theme.dataFont
-                font.pixelSize: 11
+                font.pixelSize: Theme.size(11)
             }
         }
     }
@@ -136,7 +136,7 @@ Item {
         text: root.emptyText
         color: Theme.faint
         font.family: Theme.uiFont
-        font.pixelSize: 13
+        font.pixelSize: Theme.size(13)
     }
 
     Item {

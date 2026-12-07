@@ -667,6 +667,14 @@ def generate_monthly_forecast(lookback_days=90, min_days=85):
     current_balance = DashboardService.get_total_balance()
     today = datetime.now().date()
     days_remaining = max(0, monthrange(today.year, today.month)[1] - today.day)
+    from utils import preferences
+
+    payday = preferences.current().payday
+    if payday != 1:
+        # "Month end" is the day before the next pay day for this user.
+        from services.payday_service import next_payday
+
+        days_remaining = max(0, (next_payday(today, payday) - today).days - 1)
 
     projected_month_end_balance = project_final_wealth(
         initial_wealth=current_balance,

@@ -49,10 +49,13 @@ def compute_dashboard_metrics(filter_text: str = DEFAULT_PERIOD) -> dict:
     from services.asset_service import get_financial_data_revision
     from services.queries import DashboardService
 
+    from utils import preferences
+
     cache_key = (
         get_financial_data_revision(),
         filter_text,
         datetime.date.today().isoformat(),
+        preferences.current().payday,
     )
     with _cache_lock:
         if _cache is not None and _cache[0] == cache_key:

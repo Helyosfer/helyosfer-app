@@ -44,7 +44,7 @@ Column {
                             text: modelData
                             color: Theme.muted
                             font.family: Theme.uiFont
-                            font.pixelSize: 12
+                            font.pixelSize: Theme.size(12)
                         }
                     }
                 }
@@ -95,7 +95,7 @@ Column {
                                     text: day.modelData.day
                                     color: day.chosen ? Theme.text : Theme.muted
                                     font.family: Theme.uiFont
-                                    font.pixelSize: 13
+                                    font.pixelSize: Theme.size(13)
                                 }
                                 Text {
                                     anchors.horizontalCenter: parent.horizontalCenter
@@ -104,7 +104,7 @@ Column {
                                     text: day.modelData.count
                                     color: Theme.accent
                                     font.family: Theme.dataFont
-                                    font.pixelSize: 11
+                                    font.pixelSize: Theme.size(11)
                                 }
                             }
                         }
@@ -116,7 +116,7 @@ Column {
                     text: qsTr("The small number is how many transactions that day has.")
                     color: Theme.faint
                     font.family: Theme.uiFont
-                    font.pixelSize: 11
+                    font.pixelSize: Theme.size(11)
                 }
             }
         }
@@ -133,7 +133,7 @@ Column {
                     text: calendar.dayTitle
                     color: Theme.text
                     font.family: Theme.uiFont
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.size(13)
                     font.weight: Font.DemiBold
                 }
 
@@ -143,7 +143,7 @@ Column {
                     text: qsTr("No transactions on this day.")
                     color: Theme.faint
                     font.family: Theme.uiFont
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.size(13)
                 }
 
                 Repeater {
@@ -178,7 +178,7 @@ Column {
                             text: line.modelData.time
                             color: Theme.faint
                             font.family: Theme.dataFont
-                            font.pixelSize: 12
+                            font.pixelSize: Theme.size(12)
                         }
                         Column {
                             anchors.verticalCenter: parent.verticalCenter
@@ -191,7 +191,7 @@ Column {
                                 text: line.modelData.title
                                 color: Theme.text
                                 font.family: Theme.uiFont
-                                font.pixelSize: 13
+                                font.pixelSize: Theme.size(13)
                                 elide: Text.ElideRight
                             }
                             Text {
@@ -199,7 +199,7 @@ Column {
                                 text: line.modelData.category
                                 color: Theme.muted
                                 font.family: Theme.uiFont
-                                font.pixelSize: 11
+                                font.pixelSize: Theme.size(11)
                                 elide: Text.ElideRight
                             }
                         }
@@ -210,7 +210,7 @@ Column {
                             text: line.modelData.amount
                             color: line.modelData.income ? Theme.up : Theme.text
                             font.family: Theme.dataFont
-                            font.pixelSize: 13
+                            font.pixelSize: Theme.size(13)
                         }
                     }
                 }

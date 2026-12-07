@@ -108,7 +108,7 @@ Rectangle {
                         text: "H"
                         color: Theme.onAccent
                         font.family: Theme.uiFont
-                        font.pixelSize: 12
+                        font.pixelSize: Theme.size(12)
                         font.weight: Font.DemiBold
                     }
                 }
@@ -117,7 +117,7 @@ Rectangle {
                     text: "Helyosfer"
                     color: Theme.text
                     font.family: Theme.uiFont
-                    font.pixelSize: 14
+                    font.pixelSize: Theme.size(14)
                     font.weight: Font.DemiBold
                 }
             }
@@ -164,7 +164,7 @@ Rectangle {
                 text: qsTr("Encrypted on this device") + "  ·  " + app.version
                 color: Theme.faint
                 font.family: Theme.uiFont
-                font.pixelSize: 11
+                font.pixelSize: Theme.size(11)
             }
         }
     }
@@ -359,7 +359,7 @@ Rectangle {
                     }
                     color: Theme.text
                     font.family: Theme.displayFont
-                    font.pixelSize: 22
+                    font.pixelSize: Theme.size(22)
                     font.weight: Font.Light
                 }
                 Text {
@@ -367,7 +367,7 @@ Rectangle {
                     text: qsTr("This section is being built.")
                     color: Theme.muted
                     font.family: Theme.uiFont
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.size(13)
                 }
             }
         }

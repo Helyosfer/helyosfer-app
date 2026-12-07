@@ -37,14 +37,14 @@ Rectangle {
             text: ""
             color: Theme.up
             font.family: Theme.iconFont
-            font.pixelSize: 13
+            font.pixelSize: Theme.size(13)
         }
         Text {
             id: label
             anchors.verticalCenter: parent.verticalCenter
             color: Theme.text
             font.family: Theme.uiFont
-            font.pixelSize: 13
+            font.pixelSize: Theme.size(13)
         }
     }
 

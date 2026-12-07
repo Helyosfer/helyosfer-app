@@ -25,7 +25,7 @@ Rectangle {
                 text: modelData.label
                 color: app.language === modelData.key ? Theme.text : Theme.faint
                 font.family: Theme.uiFont
-                font.pixelSize: 12
+                font.pixelSize: Theme.size(12)
                 font.weight: app.language === modelData.key ? Font.DemiBold : Font.Normal
 
                 MouseArea {
@@ -62,7 +62,7 @@ Rectangle {
                 text: "H"
                 color: Theme.onAccent
                 font.family: Theme.uiFont
-                font.pixelSize: 20
+                font.pixelSize: Theme.size(20)
                 font.weight: Font.DemiBold
             }
         }
@@ -77,7 +77,7 @@ Rectangle {
                 text: root.title
                 color: Theme.text
                 font.family: Theme.displayFont
-                font.pixelSize: 26
+                font.pixelSize: Theme.size(26)
                 font.weight: Font.Light
                 wrapMode: Text.WordWrap
             }
@@ -87,7 +87,7 @@ Rectangle {
                 visible: text.length > 0
                 color: Theme.muted
                 font.family: Theme.uiFont
-                font.pixelSize: 13
+                font.pixelSize: Theme.size(13)
                 lineHeight: 1.3
                 wrapMode: Text.WordWrap
             }
