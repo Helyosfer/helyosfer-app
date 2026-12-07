@@ -197,6 +197,7 @@ class AccountService:
             "balance": round(balance, 2),
             "credit_limit": round(credit_limit, 2),
             "statement_date": row["statement_date"],
+            "due_day": row["due_day"] if "due_day" in row.keys() else None,
             "debt": round(debt, 2),
             "available_limit": round(available_limit, 2),
             "masked_number": masked_number,

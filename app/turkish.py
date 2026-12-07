@@ -1080,4 +1080,36 @@ TEXT = {
         "{0}. sütun",
     "{0} rows will be added, {1} are already in the account, {2} could not be read. Net effect: {3} ₺.":
         "{0} satır eklenecek, {1} satır hesapta zaten var, {2} satır okunamadı. Net etki: {3} ₺.",
+
+    # -- card statements and reminders -------------------------------------
+    "Due day":
+        "Son ödeme günü",
+    "Payment due day for %1":
+        "%1 için son ödeme günü",
+    "The day of the month the statement must be paid by. Leave empty for ten days after the statement.":
+        "Ekstrenin ödenmesi gereken ay günü. Boş bırakırsanız ekstreden on gün sonrası alınır.",
+    "Day (1–31)":
+        "Gün (1–31)",
+    "Hide for now":
+        "Şimdilik gizle",
+    "Statement {0} ₺":
+        "Ekstre {0} ₺",
+    "due {0}":
+        "son ödeme {0}",
+    "minimum {0} ₺":
+        "asgari {0} ₺",
+    "{0} ₺ left to pay":
+        "ödenecek {0} ₺",
+    "paid":
+        "ödendi",
+    "Enter the day as a number from 1 to 31.":
+        "Günü 1 ile 31 arasında bir sayı olarak girin.",
+    "{0}: card statement due {1}, {2} left to pay (minimum {3} ₺)":
+        "{0}: kart ekstresinin son ödemesi {1}, ödenecek {2} (asgari {3} ₺)",
+    "{0}: {1} to pay by hand, {2}":
+        "{0}: elle ödenecek {1}, {2}",
+    "{0}: the target date has passed":
+        "{0}: hedef tarih geçti",
+    "{0} is behind; {1} more would put it on track":
+        "{0} geride kaldı; {1} daha eklenirse yoluna girer",
 }

@@ -671,6 +671,7 @@ EN = {
     "İşlem tutarı çok büyük.": "The amount is too large.",
     "Geçersiz tarih.": "The date could not be read.",
     "Transfer": "Transfer",
+    "Son ödeme günü 1 ile 31 arasında olmalıdır.": "The due day must be between 1 and 31.",
     "Renk geçersiz.": "That color cannot be used.",
     "Anahtar kelime boş olamaz.": "Enter a word for the rule.",
     "Anahtar kelime çok uzun.": "The word is too long.",

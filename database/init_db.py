@@ -288,6 +288,11 @@ def _initialize_database(conn):
         # 1 for a category the user named: one that was added, or a
         # built-in one that was renamed.
         cursor.execute("ALTER TABLE categories ADD COLUMN custom INTEGER NOT NULL DEFAULT 0")
+    cursor.execute("PRAGMA table_info(accounts)")
+    account_columns = {row[1] for row in cursor.fetchall()}
+    if account_columns and "due_day" not in account_columns:
+        # A card's payment due day; empty means ten days after the statement.
+        cursor.execute("ALTER TABLE accounts ADD COLUMN due_day INTEGER")
     cursor.execute("PRAGMA table_info(categories)")
     if "color" not in {row[1] for row in cursor.fetchall()}:
         # The color the user gave a category ('' for the default).
