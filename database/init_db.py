@@ -288,6 +288,20 @@ def _initialize_database(conn):
         # 1 for a category the user named: one that was added, or a
         # built-in one that was renamed.
         cursor.execute("ALTER TABLE categories ADD COLUMN custom INTEGER NOT NULL DEFAULT 0")
+    cursor.execute("PRAGMA table_info(categories)")
+    if "color" not in {row[1] for row in cursor.fetchall()}:
+        # The color the user gave a category ('' for the default).
+        cursor.execute("ALTER TABLE categories ADD COLUMN color TEXT NOT NULL DEFAULT ''")
+    # The user's own "this word means that category" rules, used by quick
+    # add and CSV import before the built-in guesses.
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS category_rules (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            keyword TEXT NOT NULL,
+            category TEXT NOT NULL,
+            type TEXT NOT NULL
+        )
+    """)
 
 
     cursor.execute("""

@@ -816,17 +816,25 @@ def parse_quick_entry(raw_text: str, accounts=None) -> dict:
             if row[1] not in SYSTEM_CATEGORIES
         ]
 
+    from services.queries import match_rule
+
     if raw_num.startswith("+"):
         kind = "income"
     elif raw_num.startswith(("-", "\u2212")):
         kind = "expense"
     else:
-        as_income = _match_category(words, "income", options("income"))
-        as_expense = _match_category(words, "expense", options("expense"))
+        # The user's own rules first, then the built-in guesses.
+        as_income = (match_rule(description, "income")
+                     or _match_category(words, "income", options("income")))
+        as_expense = (match_rule(description, "expense")
+                      or _match_category(words, "expense", options("expense")))
         kind = "income" if as_income and not as_expense else "expense"
 
     available = options(kind)
-    chosen = _match_category(words, kind, available) if words else ""
+    chosen = ""
+    if words:
+        ruled = match_rule(description, kind)
+        chosen = ruled if ruled in available else _match_category(words, kind, available)
     if not chosen:
         default_cat = "Maaş" if kind == "income" else (
             "Diğer Gider" if "Diğer Gider" in available else "Süpermarket")

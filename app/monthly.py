@@ -131,13 +131,22 @@ class BudgetController(_Monthly):
         from services import budget_service
 
         month, year = self._month, self._year
+        from services.queries import category_colors
+        from utils import preferences
+
         progress = budget_service.get_category_budget_progress(month, year)
+        carry_all = preferences.current().budget_rollover
+        colors = category_colors()
         for row in progress:
-            # A carried-over category is measured against last month's leftover too.
+            # A carried-over category is measured against last month's leftover
+            # too: one marked so, or every one when the user turned carry-over
+            # on for the whole budget (Settings > Investments and planning).
             row["limit"] = (
-                budget_service.get_effective_limit(row["category"], month, year)
-                if row["rollover_enabled"] else row["planned"]
+                budget_service.get_effective_limit(
+                    row["category"], month, year, carry=carry_all)
+                if row["rollover_enabled"] or carry_all else row["planned"]
             )
+            row["color"] = colors.get(row["category"], "")
         cat_txs = (
             budget_service.get_category_month_transactions(self._selected_category, month, year)
             if self._selected_category else []
@@ -224,6 +233,7 @@ class BudgetController(_Monthly):
             "over": over,
             "near": near,
             "note": note,
+            "color": row.get("color", ""),
         }
 
     @Slot(str, str, str, str, bool)

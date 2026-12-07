@@ -478,9 +478,31 @@ Item {
                         height: 44
 
                         Rectangle { width: parent.width; height: 1; color: Theme.lineSoft }
+                        // The category's color: click to go to the next one.
+                        AbstractButton {
+                            id: swatch
+                            anchors.left: parent.left
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 18; height: 18
+                            Accessible.name: qsTr("Change color")
+                            ToolTip.visible: hovered
+                            ToolTip.text: qsTr("Change color")
+                            onClicked: {
+                                var list = categories.colors
+                                var next = list[(list.indexOf(categoryRow.modelData.color) + 1) % list.length]
+                                categories.setColor(categoryRow.modelData.key, next)
+                            }
+                            background: Rectangle {
+                                radius: 9
+                                color: categoryRow.modelData.color.length ? categoryRow.modelData.color : "transparent"
+                                border.width: 1
+                                border.color: Theme.fieldLine
+                            }
+                        }
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
-                            anchors.left: parent.left
+                            anchors.left: swatch.right
+                            anchors.leftMargin: 10
                             anchors.right: own.left
                             anchors.rightMargin: 16
                             text: categoryRow.modelData.name
@@ -570,9 +592,75 @@ Item {
                     }
                 }
 
+                // -- the user's own keyword rules ------------------------------
+                Text {
+                    topPadding: 16
+                    bottomPadding: 6
+                    width: parent.width
+                    text: qsTr("Rules: a word in a quick-add line or a bank statement row puts it in a category. Yours are tried before Helyosfer's own guesses.")
+                    color: Theme.muted
+                    font.family: Theme.uiFont
+                    font.pixelSize: Theme.size(12)
+                    wrapMode: Text.WordWrap
+                }
+                Repeater {
+                    model: categories.rules.filter(function (rule) { return rule.kind === categorySection.kind })
+                    Item {
+                        required property var modelData
+                        width: parent.width
+                        height: 40
+                        Rectangle { width: parent.width; height: 1; color: Theme.lineSoft }
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "“" + modelData.keyword + "”  →  " + modelData.category
+                            color: Theme.text
+                            font.family: Theme.uiFont
+                            font.pixelSize: Theme.size(13)
+                        }
+                        PrimaryButton {
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            quiet: true; danger: true; compact: true
+                            text: qsTr("Remove")
+                            onClicked: categories.removeRule(modelData.id)
+                        }
+                    }
+                }
+                Row {
+                    spacing: 12
+                    Field {
+                        id: ruleWord
+                        objectName: "ruleWord"
+                        width: 200
+                        label: qsTr("When the text has")
+                        placeholder: "migros"
+                        onAccepted: categories.addRule(text, ruleCategory.currentKey === undefined ? "" : ruleCategory.currentKey)
+                    }
+                    Choice {
+                        id: ruleCategory
+                        width: 220
+                        label: qsTr("File it under")
+                        model: categories.items.filter(function (item) { return item.kind === categorySection.kind })
+                            .map(function (item) { return { key: item.key, label: item.name } })
+                    }
+                    Item {
+                        width: addRule.width
+                        height: ruleWord.height
+                        PrimaryButton {
+                            id: addRule
+                            anchors.bottom: parent.bottom
+                            anchors.bottomMargin: 2
+                            quiet: true
+                            text: qsTr("Add rule")
+                            enabled: !categories.busy && ruleWord.text.trim().length > 0
+                            onClicked: categories.addRule(ruleWord.text, ruleCategory.currentKey === undefined ? "" : ruleCategory.currentKey)
+                        }
+                    }
+                }
+
                 Connections {
                     target: categories
-                    function onSaved() { newCategory.text = "" }
+                    function onSaved() { newCategory.text = ""; ruleWord.text = "" }
                 }
 
                 Notice {

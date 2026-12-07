@@ -572,7 +572,7 @@ def get_category_budget_progress(target_month, target_year):
     return sorted(result, key=lambda item: item["category"].casefold())
 
 
-def get_effective_limit(category_name, target_month, target_year):
+def get_effective_limit(category_name, target_month, target_year, carry=False):
     """Adjusts the category limit by the previous month's balance ONLY.
 
     No chained carry-over: the previous month's own ``planned - actual``
@@ -585,7 +585,7 @@ def get_effective_limit(category_name, target_month, target_year):
     ), None)
     if current is None:
         return 0.0
-    if not current["rollover_enabled"]:
+    if not current["rollover_enabled"] and not carry:
         return current["planned"]
 
     prev_year, prev_month = _month_shift(

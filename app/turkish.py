@@ -1014,4 +1014,16 @@ TEXT = {
         "Tarih seç",
     "Yesterday":
         "Dün",
+
+    # -- category rules ----------------------------------------------------
+    "Change color":
+        "Rengi değiştir",
+    "Rules: a word in a quick-add line or a bank statement row puts it in a category. Yours are tried before Helyosfer's own guesses.":
+        "Kurallar: hızlı eklemedeki ya da banka ekstresindeki bir kelime, kaydı bir kategoriye koyar. Sizin kurallarınız Helyosfer'in kendi tahminlerinden önce denenir.",
+    "When the text has":
+        "Metinde bu geçerse",
+    "File it under":
+        "Şu kategoriye koy",
+    "Add rule":
+        "Kural ekle",
 }
