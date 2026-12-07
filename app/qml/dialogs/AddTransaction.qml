@@ -181,12 +181,11 @@ Sheet {
             enabled: root.free("description")
             onAccepted: root.submit()
         }
-        Field {
+        DateField {
             id: date
             width: (parent.width - 12) * 0.38
             label: qsTr("Date")
             enabled: root.free("date")
-            placeholder: qsTr("DD.MM.YYYY")
             onAccepted: root.submit()
         }
     }

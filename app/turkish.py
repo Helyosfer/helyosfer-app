@@ -1008,4 +1008,10 @@ TEXT = {
         "Önce zamanlanmış yedekleri açın.",
     "Recovery key saved to {0}. With it and its password your records can be opened even if Windows is reinstalled.":
         "Kurtarma anahtarı {0} olarak kaydedildi. Bu dosya ve şifresiyle, Windows yeniden kurulsa bile kayıtlarınız açılabilir.",
+
+    # -- date picker -------------------------------------------------------
+    "Choose a date":
+        "Tarih seç",
+    "Yesterday":
+        "Dün",
 }

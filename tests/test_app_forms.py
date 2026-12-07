@@ -221,6 +221,26 @@ class FormInputTest(unittest.TestCase):
                 parse_quick_entry("99999999999999999 market")
 
 
+    def test_quick_entry_reads_a_date_word_and_an_account(self):
+        from unittest import mock
+        from app.accounts import parse_quick_entry
+
+        fake_cats = {"expense": [(1, "Dışarıda Yemek"), (2, "Diğer Gider")],
+                     "income": [(3, "Maaş")]}
+        accounts = [{"id": 4, "name": "Ana hesap"}, {"id": 9, "name": "Kart"}]
+        with mock.patch("services.queries.CategoryService.get_categories",
+                        side_effect=fake_cats.get):
+            entry = parse_quick_entry("dün 150 kahve kart", accounts)
+            self.assertEqual(entry["amount"], 150.0)
+            self.assertEqual(entry["account_id"], 9)
+            self.assertEqual(entry["date"], (
+                datetime.date.today() - datetime.timedelta(days=1)).isoformat())
+            self.assertEqual(entry["description"], "kahve")
+            plain = parse_quick_entry("150 kahve", accounts)
+            self.assertIsNone(plain["date"])
+            self.assertIsNone(plain["account_id"])
+
+
 if __name__ == "__main__":
     unittest.main()
 

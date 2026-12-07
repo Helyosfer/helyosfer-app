@@ -574,28 +574,75 @@ class TransactionFormController(_Mutating):
     @Slot(str, int)
     def quickAdd(self, raw_text, preferred_account_id=-1):
         """Parses a single-line entry such as '250 Market' or '+5000 Salary' and records it."""
+        self.quickAddAs(raw_text, preferred_account_id, "")
+
+    @Slot(str, int, str)
+    def quickAddAs(self, raw_text, preferred_account_id, category):
+        """Quick add with the category the preview was changed to ('' keeps
+        the one guessed)."""
         def work():
             from services.account_service import AccountService
             from services.transaction_service import TransactionService
 
-            parsed = parse_quick_entry(raw_text)
+            all_accounts = AccountService.get_accounts()
+            parsed = parse_quick_entry(raw_text, all_accounts)
             account_id = int(preferred_account_id)
             if account_id < 0:
-                all_accounts = AccountService.get_accounts()
+                account_id = parsed["account_id"] if parsed["account_id"] is not None else -1
+            if account_id < 0:
                 if not all_accounts:
                     raise FormError(say("Add an account first."))
                 checking = [a for a in all_accounts if a["account_type"] == CHECKING]
                 account_id = checking[0]["id"] if checking else all_accounts[0]["id"]
+            stamp = None
+            if parsed["date"] and parsed["date"] != datetime.date.today().isoformat():
+                stamp = f"{parsed['date']} {datetime.datetime.now():%H:%M:%S}"
             TransactionService.add_transaction(
                 account_id,
                 parsed["amount"],
                 parsed["kind"],
-                parsed["category"],
+                category or parsed["category"],
                 parsed["description"],
+                transaction_date=stamp,
             )
             self._last_pending = False
 
         self._mutate(work)
+
+    @Slot(str, result="QVariantMap")
+    def quickPreview(self, raw_text):
+        """What Enter would record: {ok, kind, amount, category, label,
+        account, date, problem}. Shown under the quick-add box as it is typed."""
+        from services.account_service import AccountService
+
+        if not (raw_text or "").strip():
+            return {"ok": False, "problem": ""}
+        try:
+            accounts = AccountService.get_accounts()
+            parsed = parse_quick_entry(raw_text, accounts)
+        except FormError as error:
+            return {"ok": False, "problem": str(error)}
+        except (ValueError, OSError) as error:  # unreadable profile data
+            get_logger().warning("Hızlı ekleme önizlenemedi: %s", type(error).__name__)
+            return {"ok": False, "problem": ""}
+        account = None
+        if parsed["account_id"] is not None:
+            account = next((a for a in accounts if a["id"] == parsed["account_id"]), None)
+        if account is None:
+            checking = [a for a in accounts if a["account_type"] == CHECKING]
+            account = checking[0] if checking else (accounts[0] if accounts else None)
+        income = parsed["kind"] == "income"
+        day = parsed["date"]
+        return {
+            "ok": True,
+            "kind": parsed["kind"],
+            "amount": ("+" if income else "−") + format_amount(parsed["amount"]) + " ₺",
+            "category": parsed["category"],
+            "label": tr(parsed["category"]),
+            "account": account["name"] if account else "",
+            "date": short_date(day) if day else say("today"),
+            "problem": "",
+        }
 
 
 _QUICK_KEYWORDS = {
@@ -678,7 +725,53 @@ def _match_category(words, kind, available):
     return ""
 
 
-def parse_quick_entry(raw_text: str) -> dict:
+_DAY_WORDS = {
+    "bugun": 0, "today": 0, "dun": 1, "yesterday": 1, "evvelsi": 2,
+    "onceki": 2,
+}
+
+
+def _take_tokens(text: str, accounts) -> tuple[str, str | None, int | None]:
+    """Strips a date word ("dün", "yesterday", "05.11") and an account name
+    from a quick-add line. Returns (rest, iso date or None, account id or None)."""
+    import re
+    from services.search_service import normalize
+
+    day = None
+    account_id = None
+    words = text.split()
+    kept = []
+    for word in words:
+        folded = normalize(word).strip(".,")
+        if folded in _DAY_WORDS and day is None:
+            day = datetime.date.today() - datetime.timedelta(days=_DAY_WORDS[folded])
+            continue
+        match = re.fullmatch(r"(\d{1,2})[./](\d{1,2})(?:[./](\d{4}))?", word)
+        if match and day is None:
+            try:
+                year = int(match.group(3) or datetime.date.today().year)
+                candidate = datetime.date(year, int(match.group(2)), int(match.group(1)))
+            except ValueError:
+                candidate = None
+            if candidate is not None and candidate <= datetime.date.today():
+                day = candidate
+                continue
+        kept.append(word)
+    rest = " ".join(kept)
+    # An account named in the note ("250 market kart"): the longest name that
+    # appears as whole words wins.
+    folded_rest = f" {normalize(rest)} "
+    for account in sorted(accounts or (), key=lambda a: -len(a["name"])):
+        name = normalize(account["name"]).strip()
+        if name and f" {name} " in folded_rest:
+            account_id = account["id"]
+            pattern = re.compile(re.escape(account["name"]), re.IGNORECASE)
+            rest = pattern.sub("", rest, count=1).strip() or rest
+            break
+    return rest, (day.isoformat() if day else None), account_id
+
+
+def parse_quick_entry(raw_text: str, accounts=None) -> dict:
     """Extracts amount, direction, description and a best-guess category from one line.
 
     - The amount is the number at the end of the line when there is one
@@ -694,6 +787,9 @@ def parse_quick_entry(raw_text: str) -> dict:
     from services.transaction_edit_service import SYSTEM_CATEGORIES
 
     cleaned = (raw_text or "").strip()
+    if not cleaned:
+        raise FormError(say("Enter the {0}.", say("amount")))
+    cleaned, day, account_id = _take_tokens(cleaned, accounts)
     if not cleaned:
         raise FormError(say("Enter the {0}.", say("amount")))
 
@@ -742,4 +838,6 @@ def parse_quick_entry(raw_text: str) -> dict:
         "amount": amount,
         "category": chosen,
         "description": description,
+        "date": day,
+        "account_id": account_id,
     }
