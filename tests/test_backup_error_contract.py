@@ -182,10 +182,10 @@ class BackupErrorContractTest(unittest.TestCase):
                         self._metadata_package(**{field: value})
                     )
 
-    def test_format_version_must_be_the_integer_two(self):
+    def test_format_version_must_be_a_readable_integer(self):
         for label, value in (
             ('"2"', "2"), ("True", True), ("2.0", 2.0), ("None", None),
-            ("3", 3), ("1", 1),
+            ("4", 4), ("1", 1),
         ):
             with self.subTest(value=label):
                 self._assert_rejected(
@@ -258,7 +258,7 @@ class BackupErrorContractTest(unittest.TestCase):
     def test_a_valid_package_still_verifies_and_restores(self):
         verified = verify_backup(self.package, self.PASSPHRASE)
         self.assertEqual(verified["key"], self.key)
-        self.assertEqual(verified["metadata"]["format_version"], 2)
+        self.assertEqual(verified["metadata"]["format_version"], 3)
 
         result = restore_backup(
             self.package, self.PASSPHRASE,

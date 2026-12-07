@@ -81,11 +81,17 @@ toplamı hiç göstermez ve durumu söyler.
 - Her şey bilgisayarınızda, Windows kullanıcı klasörünüzdeki bir veritabanında
   durur. Bir sunucuya gönderilmez.
 - Tutarlar ve açıklamalar diskte şifreli tutulur (AES-256-GCM). Şifreleme
-  anahtarını Windows korur (DPAPI).
+  anahtarını Windows korur (DPAPI); dosya başka bir bilgisayarda ya da başka
+  bir Windows kullanıcısıyla okunamaz. Hesap adları ve bakiyeler veritabanının
+  içinde şifrelenmez.
 - Uygulama bir şifreyle açılır. Şifrenin kendisi saklanmaz, yalnızca özeti
-  (Argon2id) saklanır. Şifrenizi unutursanız kurtarmanın bir yolu yok.
-- Yedek, ayrı bir şifreyle korunan tek bir dosyadır. Başka bir bilgisayara
-  geçerken yedeği orada geri yüklemeniz yeterli.
+  (Argon2id) saklanır. Varsayılan olarak şifre uygulamanın penceresini kilitler;
+  verinin şifrelenmesine katılmaz, bu yüzden Windows hesabınıza girebilen biri
+  onu aşabilir. Başından kalkarken Windows'u kilitleyin ya da
+  *Ayarlar → Güvenlik → Şifremle de şifrele* seçeneğini açın (aşağıya bakın).
+- Yedek, ayrı bir şifreyle korunan tek bir dosyadır ve içeriğinin tamamı o
+  şifreyle şifrelenir. Başka bir bilgisayara geçerken yedeği orada geri
+  yüklemeniz yeterli.
 - Kullanım verisi toplamıyor, reklam göstermiyor.
 
 Daha fazlası için (İngilizce): [anahtar yönetimi](docs/KEY_MANAGEMENT.md),

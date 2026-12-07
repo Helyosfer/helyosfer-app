@@ -92,6 +92,12 @@ class BackupAuthenticityReproduction(_TemporaryProfile):
         with zipfile.ZipFile(package) as archive:
             archive.extractall(unpacked)
 
+        # Since backup format 3 the packaged database is sealed with the
+        # passphrase, so the attacker cannot even edit it in place; the
+        # strongest remaining move is to swap in a database of their own.
+        import shutil
+
+        shutil.copy2(self.db_path, unpacked / "finance.db")
         with closing(sqlite3.connect(unpacked / "finance.db")) as conn:
             conn.execute(
                 "UPDATE accounts SET balance=777777.77 WHERE id=?",

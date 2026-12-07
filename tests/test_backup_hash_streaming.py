@@ -203,11 +203,27 @@ class BackupWithoutWholeFileReadsTest(unittest.TestCase):
             self.package, self.PASSPHRASE,
             db_path=self.db_path, key_path=self.key_path,
         )
-        with closing(zipfile.ZipFile(self.package)) as archive:
-            payload = archive.read("finance.db")
-            import json
+        import base64
+        import json
+        import tempfile
 
+        from services.backup_service import (
+            _decrypt_payload_file, _payload_key,
+        )
+
+        with closing(zipfile.ZipFile(self.package)) as archive:
+            sealed = archive.read("finance.db")
             metadata = json.loads(archive.read("metadata.json"))
+        key = _payload_key(
+            self.PASSPHRASE, base64.b64decode(metadata["payload_salt"]))
+        with tempfile.TemporaryDirectory() as folder:
+            sealed_path = os.path.join(folder, "sealed")
+            plain_path = os.path.join(folder, "plain")
+            with open(sealed_path, "wb") as handle:
+                handle.write(sealed)
+            _decrypt_payload_file(sealed_path, plain_path, key)
+            with open(plain_path, "rb") as handle:
+                payload = handle.read()
         self.assertEqual(
             hashlib.sha256(payload).hexdigest(),
             metadata["database_sha256"],
