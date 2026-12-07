@@ -70,9 +70,9 @@ Column {
         id: interestCalculator
         CalculatorCard {
             heading: qsTr("Deposit interest")
-            summary: qsTr("What a term deposit pays after the 5 % withholding tax.")
+            summary: qsTr("What a term deposit pays after withholding tax. The rate follows the term; type another if it has changed.")
 
-            function run() { calc.interest(principal.text, rate.text, days.text) }
+            function run() { calc.interest(principal.text, rate.text, days.text, withholding.text) }
 
             Flow {
                 width: parent.width
@@ -80,6 +80,11 @@ Column {
                 Field { id: principal; width: 220; label: qsTr("Deposit (₺)"); placeholder: "0,00"; money: true; onAccepted: run() }
                 Field { id: rate; width: 180; label: qsTr("Yearly interest (%)"); placeholder: "45"; onAccepted: run() }
                 Field { id: days; width: 130; label: qsTr("Days"); placeholder: "32"; onAccepted: run() }
+                Field {
+                    id: withholding; width: 150; label: qsTr("Withholding (%)")
+                    placeholder: calc.withholdingFor(days.text.length ? days.text : "32")
+                    onAccepted: run()
+                }
                 RunButton { fieldHeight: principal.height; onClicked: run() }
             }
             Notice { width: parent.width; text: calc.message }

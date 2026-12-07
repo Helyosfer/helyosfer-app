@@ -597,14 +597,16 @@ TEXT = {
     "Principal": "Anapara",
     "Interest and tax": "Faiz ve vergi",
     "Remaining": "Kalan",
-    "What a term deposit pays after the 5 % withholding tax.":
-        "Vadeli mevduatın %5 stopaj sonrası getirisi.",
+    "What a term deposit pays after withholding tax. The rate follows the term; type another if it has changed.":
+        "Vadeli mevduatın stopaj sonrası getirisi. Oran vadeye göre gelir; değiştiyse kendiniz yazın.",
     "Deposit (₺)": "Mevduat (₺)",
     "Yearly interest (%)": "Yıllık faiz (%)",
     "Days": "Gün",
     "Interest after tax": "Vergi sonrası faiz",
     "At maturity": "Vade sonunda",
-    "Withholding tax (5 %)": "Stopaj (%5)",
+    "Withholding tax ({0} %)": "Stopaj (%{0})",
+    "Withholding (%)": "Stopaj (%)",
+    "withholding rate": "stopaj oranı",
     "How a starting amount grows at a yearly return, with an optional monthly contribution.":
         "Bir başlangıç tutarının yıllık getiriyle, isteğe bağlı aylık katkıyla nasıl büyüdüğü.",
     "Starting amount (₺)": "Başlangıç tutarı (₺)",

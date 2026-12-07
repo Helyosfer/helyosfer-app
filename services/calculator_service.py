@@ -11,7 +11,22 @@ from decimal import Decimal
 
 from utils.financial_decimal import decimal_from, fiat
 
-WITHHOLDING_TAX = Decimal("0.05")
+# Withholding on TL term deposits by term, as in force in 2026 (extended to
+# 31.12.2026 by Presidential Decision 11444). The rate changes by decree, so
+# the calculator lets the user type the current one; these are the defaults.
+WITHHOLDING_BY_TERM = (
+    (182, Decimal("0.175")),   # up to six months
+    (365, Decimal("0.15")),    # up to one year
+    (None, Decimal("0.10")),   # longer
+)
+
+
+def default_withholding_percent(days) -> float:
+    """The withholding rate, in per cent, for a deposit of `days` days."""
+    for limit, rate in WITHHOLDING_BY_TERM:
+        if limit is None or int(days) <= limit:
+            return float(rate * 100)
+    return float(WITHHOLDING_BY_TERM[-1][1] * 100)
 DAYS_IN_YEAR = Decimal(365)
 MAX_YEARS = 100
 
@@ -29,20 +44,29 @@ def _positive(value) -> Decimal:
     return number
 
 
-def deposit_interest(principal, annual_rate_percent, days) -> dict:
+def deposit_interest(principal, annual_rate_percent, days,
+                     withholding_percent=None) -> dict:
     """Simple interest on a term deposit, after withholding tax.
 
     gross = P * rate * days / 365; the tax is taken from the interest only.
+    `withholding_percent` defaults to the rate for the term (it was a fixed
+    5 %, which has not been the rate for years).
     """
     amount = _positive(principal)
     rate = _positive(annual_rate_percent) / 100
     term = int(days)
     if not 1 <= term <= 365 * MAX_YEARS:
         raise ValueError(_NOT_POSITIVE)
+    if withholding_percent is None:
+        withholding_percent = default_withholding_percent(term)
+    withholding = decimal_from(withholding_percent) / 100
+    if not 0 <= withholding < 1:
+        raise ValueError("Stopaj oranı 0 ile 100 arasında olmalıdır.")
     gross = amount * rate * term / DAYS_IN_YEAR
-    tax = gross * WITHHOLDING_TAX
+    tax = gross * withholding
     net = gross - tax
     return {
+        "withholding_percent": float(withholding * 100),
         "gross_interest": float(fiat(gross)),
         "tax": float(fiat(tax)),
         "net_interest": float(fiat(net)),
@@ -66,7 +90,10 @@ def compound_growth(principal, annual_rate_percent, years, monthly_deposit=0) ->
     if deposit < 0:
         raise ValueError("Aylık katkı negatif olamaz.")
 
-    monthly_rate = rate / 12
+    # The monthly rate that compounds to the yearly one, so contributions
+    # grow at the same return as the starting amount (rate / 12 compounded
+    # monthly is a higher yearly return than `rate`).
+    monthly_rate = Decimal(str((1 + float(rate)) ** (1 / 12) - 1))
     series = []
     for year in range(term + 1):
         value = amount * (1 + rate) ** year

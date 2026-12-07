@@ -503,7 +503,7 @@ class InterfaceSmokeTest(unittest.TestCase):
         for key in ("interest", "growth", "goal", "plain", "loan"):
             calculators.setProperty("calculator", key)
             self._settle()
-        self.calc.interest("100.000", "45", "32")
+        self.calc.interest("100.000", "45", "32", "5")
         self.assertEqual(self.calc.interestRows[0]["value"], "+3.747,95 ₺")
         self.calc.growth("1.000", "10", "2", "")
         self.assertEqual(self.calc.growthSeries, [1000.0, 1100.0, 1210.0])

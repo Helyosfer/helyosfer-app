@@ -4,7 +4,7 @@ import math
 
 
 def project_wealth_series(
-        initial_wealth, daily_income, daily_expense, days=30, r=0.0001):
+        initial_wealth, daily_income, daily_expense, days=30, r=0.0):
     """Solves `dW/dt = rW + I - E` with daily RK4 steps.
 
     Returns `[(0, W0), ..., (days, W_days)]`, day 0 included.
@@ -46,7 +46,7 @@ def project_wealth_series(
 
 
 def project_final_wealth(
-        initial_wealth, daily_income, daily_expense, days=30, r=0.0001):
+        initial_wealth, daily_income, daily_expense, days=30, r=0.0):
     """A single backward-compatible final value for the existing dashboard card."""
     return project_wealth_series(
         initial_wealth, daily_income, daily_expense, days, r,
@@ -59,7 +59,7 @@ def simulate_scenario(
         base_daily_expense,
         income_delta_pct=0.0,
         expense_delta_pct=0.0,
-        r=0.0001,
+        r=0.0,
         days=30,
         one_time_adjustment=0.0):
     """Compares the base and what-if series with the same parameter set.
