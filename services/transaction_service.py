@@ -61,6 +61,9 @@ def _ensure_installments_table(cursor) -> None:
     )""")
 
 
+
+MAX_TRANSACTION_AMOUNT = 10 ** 12
+
 class TransactionService:
     @staticmethod
     def add_transaction(account_id, amount, transaction_type, category, description,
@@ -89,6 +92,10 @@ class TransactionService:
         amount = fiat(amount)
         if amount <= 0:
             raise ValueError("İşlem tutarı 0'dan büyük olmalıdır.")
+        if amount >= MAX_TRANSACTION_AMOUNT:
+            # Past this a float balance loses whole lira, and smaller
+            # entries after it stop showing in the total.
+            raise ValueError("İşlem tutarı çok büyük.")
         # sqlite3 has no Decimal adapter; all persisted money in this legacy
         # schema is REAL, so pass the already-quantized finite value only.
         amount = float(amount)

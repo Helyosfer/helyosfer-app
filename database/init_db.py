@@ -802,6 +802,16 @@ def _initialize_database(conn):
     if not cursor.fetchone():
         cursor.execute("INSERT INTO categories(name, type, importance) VALUES(?,?,?)",
                        ("Varlık Satışı", "income", "extra"))
+    # Where a CSV import puts a row it cannot place anywhere better.
+    for name, kind in (("Diğer Gider", "expense"), ("Diğer Gelir", "income")):
+        cursor.execute(
+            "SELECT 1 FROM categories WHERE name = ? AND type = ?", (name, kind)
+        )
+        if not cursor.fetchone():
+            cursor.execute(
+                "INSERT INTO categories(name, type, importance) VALUES(?,?,?)",
+                (name, kind, "extra"),
+            )
     cursor.execute(
         "SELECT 1 FROM categories WHERE name = ? AND type = ?",
         ("Dijital Abonelik", "expense"),

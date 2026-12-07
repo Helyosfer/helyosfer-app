@@ -193,6 +193,19 @@ class AppController(QObject):
     def dark(self):
         return self._dark
 
+    @Property(str, notify=languageChanged)
+    def decimalMark(self):
+        """The mark an amount field takes as "the decimals start here"."""
+        from utils.formatters import current_decimal_separator
+
+        return current_decimal_separator()
+
+    @Property(str, notify=languageChanged)
+    def groupMark(self):
+        from utils.formatters import current_decimal_separator
+
+        return "." if current_decimal_separator() == "," else ","
+
     @Slot(str, bool, result=str)
     def maskAmount(self, text, signed):
         """Amount text as it should read while being typed: '1000' -> '1.000'."""

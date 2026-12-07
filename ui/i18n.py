@@ -668,6 +668,8 @@ EN = {
     "Çocuk Yardımı": "Child Benefit", "Burs": "Scholarship", "Nafaka": "Alimony",
     "Devlet Teşviki": "Government Grant", "Piyango/Loto": "Lottery", "Miras": "Inheritance",
     "Borç Tahsilatı": "Debt Collection", "Nakit Hediye": "Cash Gift", "İade": "Refund",
+    "İşlem tutarı çok büyük.": "The amount is too large.",
+    "Diğer Gider": "Other Expense", "Diğer Gelir": "Other Income",
     "Varlık Satışı": "Asset Sale", "Ev Kirası": "Rent", "Aidat": "Maintenance Fee",
     "Emlak Vergisi": "Property Tax", "Ev Bakım/Onarım": "Home Maintenance", "Ev Eşyası": "Household Items",
     "Elektrik": "Electricity", "Su": "Water", "Doğalgaz": "Natural Gas", "İnternet": "Internet",

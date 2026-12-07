@@ -449,3 +449,21 @@ def refund_current_period_charge(payment_id, today=None):
     finally:
         conn.close()
     return amount
+
+
+def occurrences_until(first_due: str | date, frequency: str,
+                      recurrence_day: int, until: date,
+                      limit: int = 10_000) -> list[date]:
+    """Every due date from `first_due` up to and including `until`.
+
+    What an automatic item dated in the past will record as soon as it is
+    saved; the form shows this before saving.
+    """
+    current = (first_due if isinstance(first_due, date)
+               else date.fromisoformat(str(first_due)[:10]))
+    days = []
+    while current <= until and len(days) < limit:
+        days.append(current)
+        current = date.fromisoformat(
+            next_due_for_recurrence(current, frequency, recurrence_day))
+    return days

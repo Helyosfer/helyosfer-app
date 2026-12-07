@@ -8,6 +8,14 @@ Sheet {
     title: qsTr("Add recurring payment")
 
     property string kind: "expense"
+    // Saving an automatic item dated in the past records every payment since
+    // then. The count is shown, and the button says it, before saving.
+    readonly property int pastCount: recurring.pastCount(
+        amount.text, frequency.currentKey === undefined ? "monthly" : frequency.currentKey,
+        firstDue.text, automatic.checked)
+    readonly property string pastNote: recurring.pastTotal(
+        amount.text, frequency.currentKey === undefined ? "monthly" : frequency.currentKey,
+        firstDue.text, automatic.checked)
 
     function openFresh() {
         kind = "expense"
@@ -113,8 +121,14 @@ Sheet {
 
     Notice {
         width: parent.width
+        visible: root.pastCount > 1 && recurring.message.length === 0
+        text: root.pastNote
+    }
+
+    Notice {
+        width: parent.width
         problem: false
-        visible: automatic.checked && recurring.message.length === 0
+        visible: automatic.checked && root.pastCount <= 1 && recurring.message.length === 0
         text: qsTr("Each automatic payment is recorded on its due day, even if Helyosfer is opened later. A date in the past records every payment since then.")
     }
 
@@ -126,7 +140,9 @@ Sheet {
     footer: [
         PrimaryButton { quiet: true; text: qsTr("Cancel"); onClicked: root.close() },
         PrimaryButton {
-            text: recurring.busy ? qsTr("Saving…") : qsTr("Add")
+            text: recurring.busy ? qsTr("Saving…")
+                  : root.pastCount > 1 ? qsTr("Add and record %1 payments").arg(root.pastCount)
+                  : qsTr("Add")
             enabled: !recurring.busy
             onClicked: root.submit()
         }

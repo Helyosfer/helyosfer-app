@@ -258,3 +258,53 @@ class AmountUpperBoundTest(unittest.TestCase):
         """The bound applies only to the INTEGER part; writing the kurus must not be blocked."""
         capped = "9" * formatters.MAX_INTEGER_DIGITS + ",5"
         self.assertEqual(filter_amount_keystroke("0", capped), "0")
+
+
+class OneRuleForEveryFieldTest(unittest.TestCase):
+    """The same text means the same number in every field."""
+
+    CASES = (
+        ("0,125", 0.125), ("12,500", 12.5), ("1,250", 1.25),
+        ("1.000", 1000.0), ("250.000", 250000.0), ("45.000", 45000.0),
+        ("12.50", 12.5), ("0.500", 0.5), ("9.99", 9.99),
+        ("1.250,50", 1250.5), ("1,250.50", 1250.5),
+        ("1.234.567", 1234567.0), ("1,234,567", 1234567.0),
+        ("+45.000", 45000.0), ("45 000", 45000.0), ("1.234,5 TL", 1234.5),
+    )
+
+    def test_the_table(self):
+        for text, expected in self.CASES:
+            with self.subTest(text=text):
+                self.assertAlmostEqual(parse_amount(text), expected, places=8)
+
+    def test_quantity_and_price_read_alike(self):
+        from app.assets import read_quantity
+        from app.accounts import read_amount
+
+        for text in ("1.000", "0,125", "2,5", "1.250,75"):
+            with self.subTest(text=text):
+                self.assertAlmostEqual(
+                    read_quantity(text),
+                    read_amount(text, "x", decimals=8), places=8)
+
+    def test_ambiguous_or_broken_text_is_refused(self):
+        for text in ("1,2,3", "1.2.3", "12.50,3", "abc", ".", ","):
+            with self.subTest(text=text):
+                with self.assertRaises(ValueError):
+                    parse_amount(text)
+
+    def test_more_than_twelve_whole_digits_is_too_large(self):
+        from utils.formatters import AmountTooLargeError
+
+        with self.assertRaises(AmountTooLargeError):
+            parse_amount("999.999.999.999.999")
+        self.assertEqual(parse_amount("999.999.999.999"), 999999999999.0)
+        self.assertEqual(format_amount_input("12345678901234567"),
+                         "123.456.789.012")
+
+    def test_money_takes_two_decimals_at_most(self):
+        from app.accounts import FormError, read_amount
+
+        with self.assertRaises(FormError):
+            read_amount("0,001", "amount")
+        self.assertEqual(read_amount("0,01", "amount"), 0.01)
