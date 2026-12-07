@@ -247,6 +247,7 @@ class AssetsController(_Mutating):
                 unpriced += 1
             views.append({
                 "id": asset["id"],
+                "assetType": asset["asset_type"],
                 "name": gold_name(asset["asset_name"]),
                 "code": asset["asset_code"],
                 "kind": tr(asset["asset_type"]),
@@ -268,7 +269,9 @@ class AssetsController(_Mutating):
             })
         total_pnl = value - cost
         self._holdings = views
+        self._groups = self._group(views, assets)
         self._unpriced = unpriced
+        self._extras = self._extra_views(assets, value, cost)
         self._totals = {
             "value": f"{format_amount(value)} ₺",
             "cost": f"{format_amount(cost)} ₺",
@@ -279,6 +282,134 @@ class AssetsController(_Mutating):
             "direction": (total_pnl > 0) - (total_pnl < 0),
         }
         self.changed.emit()
+
+    @staticmethod
+    def _group(views, assets) -> list[dict]:
+        """One row per symbol: total quantity, weighted average cost, P&L."""
+        groups: dict = {}
+        for asset in assets:
+            key = (asset["asset_type"], asset["asset_code"])
+            quantity = float(asset["quantity"])
+            entry = groups.setdefault(key, {
+                "name": gold_name(asset["asset_name"]), "code": asset["asset_code"],
+                "kind": tr(asset["asset_type"]), "quantity": 0.0, "cost": 0.0,
+                "value": 0.0, "priced": True, "lots": 0,
+            })
+            entry["lots"] += 1
+            entry["quantity"] += quantity
+            entry["cost"] += float(asset["purchase_price"]) * quantity
+            price = asset.get("current_price")
+            if price is None:
+                entry["priced"] = False
+            else:
+                entry["value"] += float(price) * quantity
+        rows = []
+        for entry in groups.values():
+            average = entry["cost"] / entry["quantity"] if entry["quantity"] else 0.0
+            pnl = entry["value"] - entry["cost"]
+            rows.append({
+                "name": entry["name"], "code": entry["code"], "kind": entry["kind"],
+                "lots": entry["lots"],
+                "quantityText": format_quantity(entry["quantity"]),
+                "averageText": f"{format_unit_price(average)} ₺",
+                "valueText": f"{format_amount(entry['value'])} ₺" if entry["priced"] else "—",
+                "pnlText": (format_signed_amount(pnl) + "  ·  " + percent(
+                    pnl / entry["cost"] * 100 if entry["cost"] else 0, 1, signed=True))
+                if entry["priced"] else say("No price"),
+                "direction": ((pnl > 0) - (pnl < 0)) if entry["priced"] else 0,
+            })
+        rows.sort(key=lambda row: row["name"].casefold())
+        return rows
+
+    @staticmethod
+    def _extra_views(assets, value, cost) -> dict:
+        """As-of time, dollar view, real (inflation-adjusted) view, alerts."""
+        import datetime
+        import time as _time
+
+        from utils import preferences
+
+        stamps = [int(a.get("priced_at") or 0) for a in assets if a.get("current_price") is not None]
+        stale = any(a.get("stale") for a in assets if a.get("current_price") is not None)
+        as_of = ""
+        if stamps:
+            moment = datetime.datetime.fromtimestamp(max(stamps))
+            day = "" if moment.date() == datetime.date.today() else short_date(moment.date().isoformat()) + " "
+            as_of = say("Prices as of {0}", f"{day}{moment:%H:%M}")
+            if stale or _time.time() - max(stamps) > 3600:
+                as_of += "  ·  " + say("last known prices")
+        usd_cost = sum(a.get("cost_usd") or 0 for a in assets)
+        usd_value = sum(a.get("value_usd") or 0 for a in assets)
+        usd_text = ""
+        if usd_cost > 0 and all(a.get("cost_usd") for a in assets if a.get("current_price") is not None):
+            change = usd_value - usd_cost
+            usd_text = say("In dollars: {0} $ cost, {1} $ now ({2})",
+                           format_amount(usd_cost), format_amount(usd_value),
+                           ("+" if change >= 0 else "−") + format_amount(abs(change)) + " $")
+        real_text = ""
+        inflation = preferences.current().inflation_percent
+        if inflation > 0 and cost > 0:
+            today = datetime.date.today()
+            needed = 0.0
+            for asset in assets:
+                try:
+                    bought = datetime.date.fromisoformat(str(asset.get("purchase_date") or "")[:10])
+                except ValueError:
+                    bought = today
+                years = max(0.0, (today - bought).days / 365.25)
+                needed += float(asset["purchase_price"]) * float(asset["quantity"]) * (
+                    1 + inflation / 100) ** years
+            real = value - needed
+            real_text = say("After {0} % yearly inflation: {1}",
+                            f"{inflation:g}".replace(".", ","), format_signed_amount(real))
+        alerts = []
+        try:
+            from services.price_alert_service import triggered
+
+            for hit in triggered(assets):
+                if "above" in hit:
+                    alerts.append(say("{0} is at {1} ₺, above your target of {2} ₺",
+                                      hit["code"], format_unit_price(hit["price"]),
+                                      format_unit_price(hit["above"])))
+                else:
+                    alerts.append(say("{0} is at {1} ₺, below your limit of {2} ₺",
+                                      hit["code"], format_unit_price(hit["price"]),
+                                      format_unit_price(hit["below"])))
+        except (OSError, ValueError) as error:
+            get_logger().warning("Fiyat alarmları okunamadı: %s", type(error).__name__)
+        return {"asOf": as_of, "usd": usd_text, "real": real_text, "alerts": alerts}
+
+    @Property("QVariantList", notify=changed)
+    def groups(self):
+        return getattr(self, "_groups", [])
+
+    @Property("QVariantMap", notify=changed)
+    def extras(self):
+        return getattr(self, "_extras", {"asOf": "", "usd": "", "real": "", "alerts": []})
+
+    @Slot(str, str, str, str)
+    def setAlert(self, code, asset_type, above_text, below_text):
+        from services.price_alert_service import set_alert
+
+        def work():
+            above = read_amount(above_text, say("upper target"), optional=True, decimals=8)
+            below = read_amount(below_text, say("lower target"), optional=True, decimals=8)
+            set_alert(code, asset_type, above or None, below or None)
+
+        self._mutate(work)
+
+    @Slot(str, str, result="QVariantMap")
+    def alertFor(self, code, asset_type):
+        from services.price_alert_service import alerts
+
+        try:
+            rule = alerts().get(((code or "").upper(), asset_type), {})
+        except OSError:
+            rule = {}
+        return {
+            "above": format_unit_price(rule["above"]) if rule.get("above") else "",
+            "below": format_unit_price(rule["below"]) if rule.get("below") else "",
+        }
 
     @staticmethod
     def _history_row(item: dict) -> dict:
@@ -336,6 +467,12 @@ class AssetsController(_Mutating):
     # -- actions -------------------------------------------------------------
     @Slot(str, str, str, str, str, int, bool)
     def buy(self, asset_type, code, name, quantity_text, price_text, account_id, deduct):
+        self.buyWithFee(asset_type, code, name, quantity_text, price_text,
+                        account_id, deduct, "")
+
+    @Slot(str, str, str, str, str, int, bool, str)
+    def buyWithFee(self, asset_type, code, name, quantity_text, price_text,
+                   account_id, deduct, fee_text):
         def work():
             from services.asset_purchase_service import AssetPurchaseService
 
@@ -359,12 +496,17 @@ class AssetsController(_Mutating):
                 quantity=read_quantity(quantity_text),
                 account_id=account_id if deduct else None,
                 deduct_from_balance=deduct,
+                fee=read_amount(fee_text, say("commission"), optional=True),
             )
 
         self._mutate(work)
 
     @Slot(int, str, str, int)
     def sell(self, asset_id, quantity_text, price_text, account_id):
+        self.sellWithFee(asset_id, quantity_text, price_text, account_id, "")
+
+    @Slot(int, str, str, int, str)
+    def sellWithFee(self, asset_id, quantity_text, price_text, account_id, fee_text):
         def work():
             from services.asset_sale_service import AssetSaleService
 
@@ -374,6 +516,7 @@ class AssetsController(_Mutating):
             AssetSaleService.sell(
                 asset_id, read_amount(price_text, say("unit price"), decimals=8), account_id,
                 quantity=quantity,
+                fee=read_amount(fee_text, say("commission"), optional=True),
             )
 
         self._mutate(work)

@@ -263,6 +263,23 @@ class PreferencesController(QObject):
             current.append(category)
         self._set(insight_excluded_categories=current)
 
+    @Property(str, notify=changed)
+    def inflationText(self):
+        value = float(self._prefs.inflation_percent)
+        return f"{value:g}".replace(".", ",") if value else ""
+
+    @Slot(str)
+    def setInflation(self, text):
+        from utils.formatters import parse_amount
+
+        try:
+            value = parse_amount(text) if (text or "").strip() else 0.0
+        except ValueError:
+            self._message = say("Enter the yearly inflation as a percentage, for example 32,9.")
+            self.changed.emit()
+            return
+        self._set(inflation_percent=value)
+
     @Property(float, notify=changed)
     def scenarioReturn(self):
         return float(self._prefs.scenario_return_percent)

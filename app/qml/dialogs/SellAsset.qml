@@ -14,6 +14,7 @@ Sheet {
         holding = item
         quantity.text = item.quantityText
         price.text = item.priceForm
+        fee.text = ""
         assets.clearMessage()
         if (accounts.checkingOptions.length === 1) account.select(accounts.checkingOptions[0].key)
         else account.select(-1)
@@ -22,8 +23,8 @@ Sheet {
     }
 
     function submit() {
-        assets.sell(holding.id, quantity.text, price.text,
-                    account.currentKey === undefined ? -1 : account.currentKey)
+        assets.sellWithFee(holding.id, quantity.text, price.text,
+                    account.currentKey === undefined ? -1 : account.currentKey, fee.text)
     }
 
     Connections {
@@ -48,6 +49,15 @@ Sheet {
             placeholder: "0,00"
             onAccepted: root.submit()
         }
+    }
+
+    Field {
+        id: fee
+        width: parent.width
+        label: qsTr("Commission (₺, optional)")
+        placeholder: "0,00"
+        money: true
+        onAccepted: root.submit()
     }
 
     Choice {

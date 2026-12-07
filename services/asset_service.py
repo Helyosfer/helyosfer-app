@@ -476,6 +476,47 @@ def foreign_share_prices(assets, ticker_by_id, raw_prices,
     return prices
 
 
+def _usd_history(assets) -> dict:
+    """{YYYY-MM-DD: USD/TRY close} from the earliest purchase day on."""
+    import math
+
+    import yfinance as yf
+
+    days = sorted(str(a.get("purchase_date") or "")[:10] for a in assets
+                  if a.get("purchase_date"))
+    if not days:
+        return {}
+    try:
+        data = yf.download("USDTRY=X", start=days[0], progress=False)
+        close = data["Close"]
+        if hasattr(close, "columns"):
+            close = close[close.columns[0]]
+        history = {}
+        for stamp, value in close.dropna().items():
+            value = float(value)
+            if math.isfinite(value) and value > 0:
+                history[str(stamp)[:10]] = value
+        return history
+    except _market_data_errors():
+        _log().warning("USD/TRY geçmişi alınamadı", exc_info=True)
+        return {}
+
+
+def _rate_on(history: dict, day) -> float | None:
+    """The last known rate on or before `day`."""
+    if not history or not day:
+        return None
+    wanted = str(day)[:10]
+    best = None
+    for stamp in sorted(history):
+        if stamp > wanted:
+            break
+        best = history[stamp]
+    if best is None:
+        best = history[sorted(history)[0]]
+    return best
+
+
 def get_ticker_candidates(asset_code: str, asset_type: str) -> list:
     """Returns the possible Yahoo Finance symbols for the code the user entered."""
     code = asset_code.strip().upper()
@@ -1078,6 +1119,9 @@ def fetch_portfolio_with_prices(assets: list, callback, item_callback=None,
         elif needs_gold_gram:
             gram_gold_try = _fetch_gold_gram_price_try()
 
+        usd_history = _usd_history(assets)
+        usd_now = _fetch_usdtry_rate()
+
         enriched = []
         for asset in assets:
             code = (asset["asset_code"] or "").strip().upper()
@@ -1108,6 +1152,15 @@ def fetch_portfolio_with_prices(assets: list, callback, item_callback=None,
                 entry.update(pnl)
                 entry["current_price"] = current_price
                 entry["priced_at"] = int(time.time())
+                # The same holding in dollars: cost at the dollar rate of the
+                # purchase day, value at today's. In lira terms a holding can
+                # gain while losing against the dollar.
+                bought_rate = _rate_on(usd_history, asset.get("purchase_date"))
+                if bought_rate and usd_now:
+                    entry["cost_usd"] = (
+                        float(asset["purchase_price"]) * float(asset["quantity"])
+                        / bought_rate)
+                    entry["value_usd"] = current_price * float(asset["quantity"]) / usd_now
             else:
                 entry["current_price"] = None
                 entry["pnl_amount"]    = None

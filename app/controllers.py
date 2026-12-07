@@ -651,6 +651,10 @@ class DashboardController(QObject):
         else:
             when = say("in {0} days", delta)
         amount = format_amount(item["amount"]) + " ₺" if item.get("amount") is not None else ""
+        if item["kind"] == "alert":
+            text = say("{0} reached your target price: {1} ₺", item["name"],
+                       format_amount(item["amount"]))
+            return {"text": text, "overdue": False, "section": "assets"}
         if item["kind"] == "card":
             text = say("{0}: card statement due {1}, {2} left to pay (minimum {3} ₺)",
                        item["name"], when, amount, format_amount(item.get("minimum", 0)))

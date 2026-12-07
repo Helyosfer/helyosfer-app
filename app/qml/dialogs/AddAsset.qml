@@ -18,6 +18,7 @@ Sheet {
         name.text = ""
         quantity.text = ""
         price.text = ""
+        fee.text = ""
         deduct.checked = true
         assets.clearMessage()
         assets.clearQuote()
@@ -30,8 +31,9 @@ Sheet {
     function symbol() { return gold ? (goldKind.currentKey === undefined ? "" : goldKind.currentKey) : code.text }
 
     function submit() {
-        assets.buy(kind, symbol(), name.text, quantity.text, price.text,
-                   account.currentKey === undefined ? -1 : account.currentKey, deduct.checked)
+        assets.buyWithFee(kind, symbol(), name.text, quantity.text, price.text,
+                   account.currentKey === undefined ? -1 : account.currentKey, deduct.checked,
+                   fee.text)
     }
 
     Connections {
@@ -103,6 +105,15 @@ Sheet {
             enabled: !assets.quoteBusy
             onClicked: assets.lookUp(root.kind, root.symbol())
         }
+    }
+
+    Field {
+        id: fee
+        width: parent.width
+        label: qsTr("Commission (₺, optional)")
+        placeholder: "0,00"
+        money: true
+        onAccepted: root.submit()
     }
 
     Toggle {

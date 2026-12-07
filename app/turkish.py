@@ -1112,4 +1112,54 @@ TEXT = {
         "{0}: hedef tarih geçti",
     "{0} is behind; {1} more would put it on track":
         "{0} geride kaldı; {1} daha eklenirse yoluna girer",
+
+    # -- investments -------------------------------------------------------
+    "Commission (₺, optional)":
+        "Komisyon (₺, isteğe bağlı)",
+    "One row per symbol":
+        "Her sembol tek satırda",
+    "1 purchase":
+        "1 alım",
+    "%1 purchases":
+        "%1 alım",
+    "avg %1":
+        "ort. %1",
+    "Alert":
+        "Alarm",
+    "Target price for %1":
+        "%1 için hedef fiyat",
+    "Target prices for %1":
+        "%1 için hedef fiyatlar",
+    "Helyosfer tells you, on this screen and among the reminders, when the price goes above the upper target or below the lower one. Leave both empty to remove.":
+        "Fiyat üst hedefin üstüne çıktığında ya da alt sınırın altına indiğinde Helyosfer bu ekranda ve hatırlatıcılarda haber verir. Kaldırmak için ikisini de boş bırakın.",
+    "Above (₺)":
+        "Üstünde (₺)",
+    "Below (₺)":
+        "Altında (₺)",
+    "Yearly inflation (%)":
+        "Yıllık enflasyon (%)",
+    "For the real return of your assets: what they would have to be worth just to keep up with prices. Use the latest TÜFE figure, or leave empty to turn it off.":
+        "Varlıklarınızın reel getirisi için: fiyatlara yetişebilmek için ne kadar etmeleri gerektiği. Son TÜFE oranını girin ya da kapatmak için boş bırakın.",
+    "Prices as of {0}":
+        "Fiyatlar {0} itibarıyla",
+    "In dollars: {0} $ cost, {1} $ now ({2})":
+        "Dolar bazında: maliyet {0} $, şimdi {1} $ ({2})",
+    "After {0} % yearly inflation: {1}":
+        "Yıllık %{0} enflasyondan sonra: {1}",
+    "upper target":
+        "üst hedef",
+    "lower target":
+        "alt sınır",
+    "last known prices":
+        "bilinen son fiyatlar",
+    "{0} is at {1} ₺, above your target of {2} ₺":
+        "{0} şu an {1} ₺; {2} ₺ olan hedefinizin üstünde",
+    "{0} is at {1} ₺, below your limit of {2} ₺":
+        "{0} şu an {1} ₺; {2} ₺ olan sınırınızın altında",
+    "commission":
+        "komisyon",
+    "{0} reached your target price: {1} ₺":
+        "{0} hedef fiyatınıza ulaştı: {1} ₺",
+    "Enter the yearly inflation as a percentage, for example 32,9.":
+        "Yıllık enflasyonu yüzde olarak girin; örneğin 32,9.",
 }

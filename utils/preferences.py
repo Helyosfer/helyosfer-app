@@ -49,6 +49,9 @@ class Preferences:
     budget_rollover: bool = False
     tips_seen: bool = False
     scenario_return_percent: float = 0.0
+    # Yearly inflation the user assumes (e.g. the latest TÜFE); 0 turns the
+    # "real" return off.
+    inflation_percent: float = 0.0
 
     @classmethod
     def from_mapping(cls, raw) -> "Preferences":
@@ -125,6 +128,10 @@ def _check(name, value):
         if not isinstance(value, list) or not all(
             isinstance(item, str) for item in value
         ):
+            raise ValueError(name)
+    elif name == "inflation_percent":
+        value = float(value)
+        if not 0 <= value <= 500:
             raise ValueError(name)
     elif name == "scenario_return_percent":
         value = float(value)

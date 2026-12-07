@@ -316,6 +316,16 @@ Item {
                     }
                 }
                 SettingRow {
+                    title: qsTr("Yearly inflation (%)")
+                    detail: qsTr("For the real return of your assets: what they would have to be worth just to keep up with prices. Use the latest TÜFE figure, or leave empty to turn it off.")
+                    Field {
+                        width: 90
+                        text: prefs.inflationText
+                        placeholder: "0"
+                        input.onEditingFinished: prefs.setInflation(text)
+                    }
+                }
+                SettingRow {
                     title: qsTr("Carry unused budget over")
                     detail: qsTr("What is left of a category's plan is added to the next month's plan, and an overspend is taken from it.")
                     Toggle {
