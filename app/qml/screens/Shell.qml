@@ -35,16 +35,17 @@ Rectangle {
 
     readonly property var sections: [
         { key: "overview", label: qsTr("Overview"), glyph: "", group: ["overview"] },
-        { key: "cards", label: qsTr("Cards and accounts"), glyph: "", group: ["cards", "assets", "savings"] },
+        { key: "cards", label: qsTr("Cards and accounts"), glyph: "", group: ["cards", "transactions", "assets", "savings"] },
         { key: "debts", label: qsTr("Debts and payments"), glyph: "", group: ["debts", "subscriptions"] },
         { key: "tools", label: qsTr("Tools"), glyph: "", group: ["tools"] },
         { key: "settings", label: qsTr("Settings"), glyph: "", group: ["settings"] }
     ]
 
     readonly property var activeSubTabs: {
-        if (section === "cards" || section === "assets" || section === "savings") {
+        if (section === "cards" || section === "transactions" || section === "assets" || section === "savings") {
             return [
                 { key: "cards", label: qsTr("Cards and accounts") },
+                { key: "transactions", label: qsTr("All transactions") },
                 { key: "assets", label: qsTr("Assets") },
                 { key: "savings", label: qsTr("Savings goals") }
             ]
@@ -199,6 +200,7 @@ Rectangle {
         onLoaded: sectionArrival.restart()
         sourceComponent: root.section === "overview" ? overview
             : root.section === "cards" ? cards
+            : root.section === "transactions" ? transactionsSection
             : root.section === "debts" ? debtsSection
             : root.section === "subscriptions" ? subscriptionsSection
             : root.section === "settings" ? settingsSection
@@ -208,15 +210,27 @@ Rectangle {
     }
 
     // Something was written: say so, briefly, wherever the user is.
-    Toast { id: toast; objectName: "toast" }
+    Toast {
+        id: toast
+        objectName: "toast"
+        onActed: transactions.undoRemove()
+        onGone: transactions.forgetUndo()
+    }
     Repeater {
-        model: [transactions, accounts, debts, recurring, savings, assets, budget, categories]
+        model: [accounts, debts, recurring, savings, assets, budget, categories]
         Item {
             required property var modelData
             Connections {
                 target: modelData
                 function onSaved() { toast.show(qsTr("Done")) }
             }
+        }
+    }
+    Connections {
+        target: transactions
+        function onSaved() {
+            if (transactions.canUndo) toast.show(qsTr("Transaction deleted"), qsTr("Undo"))
+            else toast.show(qsTr("Done"))
         }
     }
 
@@ -232,6 +246,13 @@ Rectangle {
             onAddRequested: addTransaction.openFor(-1)
             onEditRequested: function (transactionId) { addTransaction.openForEdit(transactionId) }
             onOpenRequested: function (section, argument) { root.open(section, argument) }
+        }
+    }
+
+    Component {
+        id: transactionsSection
+        Transactions {
+            onEditRequested: function (transactionId) { addTransaction.openForEdit(transactionId) }
         }
     }
 

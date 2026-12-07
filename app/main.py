@@ -184,7 +184,7 @@ def build(app: QGuiApplication):
         auth = dashboard = accounts = transactions = debts = recurring = None
         settings = assets = savings = loan = budget = calendar = None
         insights = scenario = history = calc = search = categories = None
-        preferences = None
+        preferences = tx_list = None
     else:
         from app.preferences import PreferencesController
 
@@ -210,10 +210,13 @@ def build(app: QGuiApplication):
         insights = InsightsController(tasks, app)
         scenario = ScenarioController(tasks, app)
         history = HistoryController(tasks, app)
+        from app.transactions import TransactionListController
+
+        tx_list = TransactionListController(tasks, app)
 
         # A write anywhere refreshes every view that shows money.
         views = (dashboard, accounts, debts, recurring, assets, savings, budget,
-                 calendar, insights)
+                 calendar, insights, tx_list)
         for writer in (accounts, transactions, debts, recurring, assets, savings,
                        loan, insights, calc, categories):
             for view in views:
@@ -317,6 +320,7 @@ def build(app: QGuiApplication):
     context.setContextProperty("insights", insights)
     context.setContextProperty("scenario", scenario)
     context.setContextProperty("history", history)
+    context.setContextProperty("txList", tx_list)
 
     engine.load(QUrl.fromLocalFile(os.path.join(QML_DIR, "Main.qml")))
     if not engine.rootObjects():
