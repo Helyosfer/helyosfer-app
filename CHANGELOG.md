@@ -2,6 +2,52 @@
 
 ## [Unreleased]
 
+Fixes every finding of the 0.2.0 review and adds the customisation users
+asked for.
+
+### Fixed
+
+- A restore that failed early could delete the live database; an interrupted
+  restore could leave the old database next to the backup's key; the raw key
+  could be left on disk. Restore now keeps database, key and settings in one
+  journaled generation, and key rotation uses the same journal.
+- Backups (format 3) encrypt their whole content with the backup password;
+  the settings file inside is authenticated. Format 2 backups still restore.
+- Erase everything leaves nothing readable in the file.
+- One rule reads every typed amount: "0,125" is 0,125, "1.000" a thousand in
+  every field, a typed "." starts the decimals, more than 12 whole digits is
+  refused. Dates far in the past or future are refused; a past-dated
+  automatic payment shows how many payments it will record before saving.
+- CSV import reads Turkish thousands, Windows-1254 files, headers after a
+  preamble, upper-case Turkish headers and debit/credit columns, and no longer
+  invents subscriptions from old rows.
+- Transfers, card payments and asset trades are no longer counted as income
+  or spending; card debt built from cents can be paid off exactly; a card
+  payment keeps its date and note.
+- Quick add matches categories on whole words and reads incomes.
+- London pence, crypto pairs in other currencies and gold coins are priced
+  correctly; a failed price lookup keeps the last good price.
+- The health score, the volatility measure, the forecast (no hidden
+  interest), deposit withholding (by term), housing-loan taxes and the
+  calculator's handling of huge numbers are corrected.
+- Interface: header overflow, chart labels, contrast, screen-reader names,
+  Turkish capitals and length limits.
+
+### Added
+
+- Preferences: text size, number format, pay day, overview cards and order,
+  auto-lock and lock on minimize, reminders, gold grams per coin, budget
+  carry-over, yearly inflation, keyboard shortcuts.
+- Encrypt with my password (optional), scheduled backups, a list of the
+  copies Helyosfer keeps, recovery-key export and import.
+- Quick-add preview with date and account words, calendar date fields,
+  category colors and keyword rules, a filterable list of all transactions
+  with CSV export, Undo after a deletion, CSV import preview and column
+  mapping.
+- Card statement, due day and minimum payment; reminders on the overview.
+- Commissions, one row per symbol, target-price alerts, dollar and
+  inflation-adjusted views, price times.
+
 ## [0.2.0] - 2026-11-08
 
 Streamlines navigation, daily entry and multi-account workflows.

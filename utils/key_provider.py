@@ -498,6 +498,9 @@ def escrow_slot(provider, directory, name="old-key"):
     if isinstance(provider, MigratingKeyProvider):
         inner = provider.primary or provider.fallback
         return escrow_slot(inner, directory, name)
+    if getattr(provider, "inner", None) is not None:
+        # The sealed view: a side slot lives in the real key store.
+        return escrow_slot(provider.inner, directory, name)
     if isinstance(provider, DpapiKeyProvider):
         return DpapiKeyProvider(
             os.path.join(str(directory), name + ".dpapi"),

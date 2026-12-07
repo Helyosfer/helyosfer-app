@@ -49,7 +49,7 @@ class Preferences:
     budget_rollover: bool = False
     tips_seen: bool = False
     scenario_return_percent: float = 0.0
-    # Yearly inflation the user assumes (e.g. the latest TÜFE); 0 turns the
+    # Yearly inflation the user assumes (e.g. the latest TUFE); 0 turns the
     # "real" return off.
     inflation_percent: float = 0.0
 

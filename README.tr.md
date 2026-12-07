@@ -46,8 +46,24 @@ hisse, altın ve döviz fiyatlarını almak için çıkıyor.
 - **Bütçe ve diğer araçlar.** Aylık bütçe planı, takvim, kredi ve mevduat
   hesaplayıcıları, harcamalarınıza dair bir özet ve "geçen ayın 15'inde ne kadar
   param vardı" sorusunun cevabı.
+- **Günlük kullanım.** Tek satırlık hızlı ekleme ("250 market", "+45.000 maaş",
+  "dün 80 taksi kart") neyi kaydedeceğini önce gösterir; her tarih alanında
+  takvim, kategoriler için kendi anahtar kelime kurallarınız, bütün işlemlerin
+  aranabilir ve CSV'ye aktarılabilir listesi ve silme sonrası Geri al var.
+- **Banka ekstreleri.** CSV içe aktarma satırları önce gösterir, sütunları
+  seçtirir ve Türk bankalarının dosyalarını anlar (Windows-1254, başlıktan
+  önceki satırlar, ayrı borç/alacak sütunları, kart ekstreleri).
+- **Kartlar ayrıntılı.** Son ekstre, son ödeme günü, asgari ödeme ve kalan
+  tutar; vadesi gelenler için hatırlatıcılar.
+- **Yatırımlar ayrıntılı.** Komisyon, ortalama maliyetle sembol başına tek
+  satır, hedef fiyat alarmı, dolar bazında ve enflasyondan arındırılmış değer,
+  fiyatların hangi saate ait olduğu.
 
-Tutarlar Türk lirası üzerinden. Arayüz Türkçe ve İngilizce, koyu ve açık tema var.
+Tutarlar Türk lirası üzerinden. Arayüz Türkçe ve İngilizce; koyu ve açık tema,
+üç yazı boyutu ve sayı biçimi seçimi (1.234,56 ya da 1,234.56) var. Genel bakış
+düzenlenebilir: kartları ve sıralarını seçin, maaş gününüzü girin ki "bu ay"
+maaştan maaşa saysın. Ctrl+1…5 bölümler arasında gezdirir, F1 diğer
+kısayolları listeler.
 
 ## Ekran görüntüleri
 
@@ -93,6 +109,13 @@ toplamı hiç göstermez ve durumu söyler.
   şifreyle şifrelenir. Başka bir bilgisayara geçerken yedeği orada geri
   yüklemeniz yeterli.
 - Kullanım verisi toplamıyor, reklam göstermiyor.
+- **Şifremle de şifrele** (Ayarlar → Güvenlik) şifreleme anahtarını
+  şifrenizle de mühürler: kayıtlar artık yalnızca şifrenizle açılır, Windows
+  hesabınıza giriş yapmış biri için bile. Şifrenizi unutursanız onları ancak
+  bir yedek ya da kurtarma anahtarı geri getirir; önce birini kaydedin.
+- Helyosfer bir süre kullanılmayınca ya da pencere küçültülünce kendini
+  kilitleyebilir, zamanlanmış yedek alabilir ve Windows yeniden kurulursa
+  kayıtlarınızı açacak bir kurtarma anahtarı kaydedebilir.
 
 Daha fazlası için (İngilizce): [anahtar yönetimi](docs/KEY_MANAGEMENT.md),
 [yedekleme ve kurtarma](docs/BACKUP_RECOVERY.md), [SECURITY.md](SECURITY.md).

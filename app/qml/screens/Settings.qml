@@ -246,6 +246,20 @@ Item {
                     warning: settings.keyWarning.length > 0
                 }
                 SettingRow {
+                    title: qsTr("Encrypt with my password")
+                    detail: settings.sealed
+                        ? qsTr("On. The records open only with your password on this device. If you forget it, only a backup or a recovery key brings them back.")
+                        : qsTr("Off. The password locks the window; Windows protects the key. Turn on so that the records cannot be opened without your password, even by someone signed in to your Windows account.")
+                    warning: !settings.sealed
+                    PrimaryButton {
+                        objectName: "sealButton"
+                        compact: true; quiet: true
+                        text: settings.sealed ? qsTr("Turn off") : qsTr("Turn on")
+                        enabled: !settings.busy
+                        onClicked: sealPrompt.openFor({ enable: !settings.sealed }, "")
+                    }
+                }
+                SettingRow {
                     title: qsTr("Lock automatically")
                     detail: qsTr("Locks Helyosfer when it has not been used for a while.")
                     Choice {
@@ -1241,5 +1255,21 @@ Item {
         danger: true
         confirmText: qsTr("Delete everything")
         onSubmitted: function (text) { settings.resetAll(text) }
+    }
+
+    Prompt {
+        id: sealPrompt
+        objectName: "sealPrompt"
+        source: settings
+        title: subject && subject.enable ? qsTr("Encrypt your records with your password?")
+                                         : qsTr("Stop encrypting with your password?")
+        subtitle: subject && subject.enable
+            ? qsTr("From now on the records can only be opened with your password. If you forget it, there is no way back except a backup or a recovery key; save one first.")
+            : qsTr("The records will again open on this Windows account without your password.")
+        fieldLabel: qsTr("Your password")
+        secret: true
+        danger: subject ? subject.enable : false
+        confirmText: subject && subject.enable ? qsTr("Turn on") : qsTr("Turn off")
+        onSubmitted: function (text) { settings.setSealed(subject.enable, text) }
     }
 }

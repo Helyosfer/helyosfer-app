@@ -364,6 +364,10 @@ class AuthController(QObject):
 
     def _finish(self, result) -> None:
         self._set_busy(False)
+        if result.screen == auth_service.FAILURE and self._auth.failure:
+            # The records could not be opened after a sealed sign-in.
+            self._app.fail(*self._auth.failure)
+            return
         self._set_message(result.message)
         if not result.ok:
             self.rejected.emit()
@@ -412,6 +416,7 @@ class AuthController(QObject):
     @Slot()
     def logout(self):
         self._set_message("")
+        self._auth.lock()
         self._app.show(self._auth.start_screen())
 
     @Slot()

@@ -20,7 +20,6 @@ from Crypto.Hash import SHA256
 
 from database.db import DB_NAME
 from utils import aead_crypto
-from utils.app_paths import data_dir
 from utils.key_provider import clear_escrow_slot, escrow_slot
 from utils.errors import (
     DataMigrationError,
@@ -310,9 +309,9 @@ def _key_provider(key_path=None, provider=None):
         from utils.key_provider import FileKeyProvider
 
         return FileKeyProvider(str(key_path))
-    from utils.key_provider import create_platform_key_provider
+    from utils.crypto import active_key_provider
 
-    return create_platform_key_provider(data_dir())
+    return active_key_provider()
 
 
 def _require_passphrase(passphrase):
@@ -780,7 +779,13 @@ def _config_for_restore(verification, current_config_path):
     comes from the backup as before.
     """
     incoming = verification["config"]
-    if incoming is None or verification.get("config_authenticated"):
+    from utils import key_seal
+
+    sealed = key_seal.is_sealed()
+    if incoming is None and sealed:
+        # The current sign-in record (and seal) must survive a restore.
+        incoming = b"{}"
+    if incoming is None or (verification.get("config_authenticated") and not sealed):
         return incoming
     try:
         backup_config = json.loads(incoming.decode("utf-8"))
@@ -1144,7 +1149,11 @@ def restore_backup(
         had_savings_json = savings_json.exists()
         had_key = current_key is not None
         db_moved = False
-        key_slot = escrow_slot(provider, journal_dir)
+        # Sealed with the app password, the data key lives sealed in the
+        # settings file, which the journal already puts back on a rollback;
+        # the key store holds a device key that a restore never touches.
+        sealed = getattr(provider, "inner", None) is not None
+        key_slot = None if sealed else escrow_slot(provider, journal_dir)
         try:
             journal_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
             if config is not None and had_config:
@@ -1155,7 +1164,7 @@ def restore_backup(
                 clear_escrow_slot(key_slot)
                 key_slot.store_key(current_key)
             _write_journal(journal_dir, "STAGED", db_path, config, had_config,
-                           had_savings_json, had_key=had_key,
+                           had_savings_json, had_key=None if sealed else had_key,
                            key_path=key_path)
 
             if db_path.exists():
@@ -1163,14 +1172,14 @@ def restore_backup(
                 db_moved = True
             _write_journal(
                 journal_dir, "ROLLBACK_GENERATION_READY", db_path, config,
-                had_config, had_savings_json, had_key=had_key, key_path=key_path,
+                had_config, had_savings_json, had_key=None if sealed else had_key, key_path=key_path,
             )
             if _failure_hook:
                 _failure_hook("after_old_files_staged")
             os.replace(staged_db, db_path)
             _write_journal(
                 journal_dir, "DB_REPLACED", db_path, config,
-                had_config, had_savings_json, had_key=had_key, key_path=key_path,
+                had_config, had_savings_json, had_key=None if sealed else had_key, key_path=key_path,
             )
             if _failure_hook:
                 _failure_hook("after_database_replaced")
@@ -1182,7 +1191,7 @@ def restore_backup(
                 )
             _write_journal(
                 journal_dir, "KEY_REPLACED", db_path, config,
-                had_config, had_savings_json, had_key=had_key, key_path=key_path,
+                had_config, had_savings_json, had_key=None if sealed else had_key, key_path=key_path,
             )
             if _failure_hook:
                 _failure_hook("after_key_replaced")
@@ -1192,7 +1201,7 @@ def restore_backup(
                 config.write_bytes(incoming_config)
             _write_journal(
                 journal_dir, "CONFIG_REPLACED", db_path, config,
-                had_config, had_savings_json, had_key=had_key, key_path=key_path,
+                had_config, had_savings_json, had_key=None if sealed else had_key, key_path=key_path,
             )
             if _failure_hook:
                 _failure_hook("after_config_replaced")
@@ -1230,13 +1239,13 @@ def restore_backup(
 
         _write_journal(
             journal_dir, "VERIFIED", db_path, config,
-            had_config, had_savings_json, had_key=had_key, key_path=key_path,
+            had_config, had_savings_json, had_key=None if sealed else had_key, key_path=key_path,
         )
         if _failure_hook:
             _failure_hook("before_committed_marker")
         _write_journal(
             journal_dir, "COMMITTED", db_path, config,
-            had_config, had_savings_json, had_key=had_key, key_path=key_path,
+            had_config, had_savings_json, had_key=None if sealed else had_key, key_path=key_path,
         )
         if _failure_hook:
             _failure_hook("after_committed_marker")
