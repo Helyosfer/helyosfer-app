@@ -12,6 +12,9 @@ Column {
     // An amount of money: thousands are grouped while typing, 1000 -> 1.000.
     property bool money: false
     property bool signed: false
+    // Long enough for any name or note; a 5.000-character description was
+    // accepted before and then broke every list it appeared in.
+    property int maxLength: money ? 24 : 120
     signal accepted()
 
     spacing: 6
@@ -35,7 +38,12 @@ Column {
         selectionColor: Theme.accent
         selectedTextColor: Theme.onAccent
         font.family: Theme.uiFont
-        font.pixelSize: 14
+        font.pixelSize: Theme.size(14)
+        maximumLength: root.maxLength
+        // A screen reader names the field by its label, not by its
+        // placeholder ("0,00", "DD.MM.YYYY").
+        Accessible.name: root.label.length > 0 ? root.label : placeholderText
+        Accessible.description: root.label.length > 0 ? placeholderText : ""
         onAccepted: root.accepted()
         // Erasing a grouping dot would only bring it back; step over it so
         // the key takes the digit beyond it.
@@ -81,7 +89,7 @@ Column {
             radius: Theme.controlRadius
             color: Theme.panel
             border.width: input.activeFocus ? 2 : 1
-            border.color: input.activeFocus ? Theme.accent : Theme.line
+            border.color: input.activeFocus ? Theme.accent : Theme.fieldLine
             Behavior on border.color { ColorAnimation { duration: Theme.fast } }
         }
     }

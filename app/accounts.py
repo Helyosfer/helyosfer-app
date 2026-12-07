@@ -52,13 +52,17 @@ def read_amount(text: str, label: str, *, optional: bool = False,
             return 0.0
         raise FormError(say("Enter the {0}.", label))
     try:
-        return parse_amount(text, max_decimals=decimals)
+        value = parse_amount(text, max_decimals=decimals)
     except AmountTooLargeError:
         raise FormError(say("The {0} is too large.", label)) from None
     except ValueError:
         if "-" in text or "\u2212" in text:
             raise FormError(say("The {0} cannot be negative.", label)) from None
         raise FormError(say("Enter a valid {0}, for example 1.250,50.", label)) from None
+    if value == 0 and not optional:
+        # Said plainly: a zero used to come back as "could not be saved".
+        raise FormError(say("The {0} must be greater than 0.", label))
+    return value
 
 
 # How far from today a typed date may be. A one-digit slip (2016 for 2026,

@@ -110,6 +110,13 @@ def display_title(text: str) -> str:
     return tr(text)
 
 
+def upper_text(text: str) -> str:
+    text = text or ""
+    if turkish():
+        text = text.replace("i", "İ").replace("ı", "I")
+    return text.upper()
+
+
 def mask_amount(text: str, signed: bool = False) -> str:
     """Groups the thousands of an amount being typed and keeps what follows
     the comma as it is. A leading minus survives only where `signed` allows
@@ -205,6 +212,11 @@ class AppController(QObject):
         from utils.formatters import current_decimal_separator
 
         return "." if current_decimal_separator() == "," else ","
+
+    @Slot(str, result=str)
+    def upper(self, text):
+        """Capitals by the interface language's rules (i -> İ, ı -> I in Turkish)."""
+        return upper_text(text)
 
     @Slot(str, bool, result=str)
     def maskAmount(self, text, signed):

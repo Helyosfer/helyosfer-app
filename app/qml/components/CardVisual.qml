@@ -163,12 +163,11 @@ Item {
                 x: 24 * root.unit
                 y: 20 * root.unit
                 visible: root.frozen
-                text: qsTr("Frozen")
+                text: app.upper(qsTr("Frozen"))
                 color: "#e6ffffff"
                 font.family: Theme.uiFont
                 font.pixelSize: 11 * root.unit
                 font.weight: Font.DemiBold
-                font.capitalization: Font.AllUppercase
                 font.letterSpacing: 1.5
             }
 
@@ -187,11 +186,11 @@ Item {
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 20 * root.unit
                 width: parent.width - 130 * root.unit
-                text: root.holder
+                // Qt's own capitals ignore the language: "iş" became "IŞ".
+                text: app.upper(root.holder)
                 color: "#d9ffffff"
                 font.family: Theme.uiFont
                 font.pixelSize: 12 * root.unit
-                font.capitalization: Font.AllUppercase
                 font.letterSpacing: 1.2
                 elide: Text.ElideRight
             }

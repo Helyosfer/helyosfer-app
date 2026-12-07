@@ -27,13 +27,16 @@ Flickable {
         spacing: Theme.gap
 
         // -- Header ---------------------------------------------------------
+        // The totals wrap onto a second line rather than run under the
+        // button when the window is narrow or the amounts are long.
         Item {
             width: parent.width
-            height: totals.height
+            height: Math.max(totals.height, addAccount.height)
 
-            Row {
+            Flow {
                 id: totals
-                spacing: 40
+                width: parent.width - addAccount.width - 24
+                spacing: 16
 
                 Repeater {
                     model: [
@@ -44,6 +47,7 @@ Flickable {
                     Column {
                         required property var modelData
                         spacing: 2
+                        rightPadding: 24
                         Text {
                             text: modelData.label
                             color: Theme.muted
@@ -63,8 +67,9 @@ Flickable {
             }
 
             PrimaryButton {
+                id: addAccount
                 anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
+                anchors.top: parent.top
                 text: qsTr("Add account")
                 onClicked: root.addAccountRequested()
             }

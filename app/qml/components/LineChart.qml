@@ -116,11 +116,18 @@ Item {
         function onDarkChanged() { canvas.requestPaint() }
     }
 
-    function shortNumber(value) {
+    // A gridline label short enough for the axis, with as many decimals as
+    // the gap between gridlines needs: a range of 10.000 to 10.090 used to
+    // print "10k" on every line.
+    function shortNumber(value, span) {
         var magnitude = Math.abs(value)
-        if (magnitude >= 1000000) return (value / 1000000).toFixed(1).replace(".", ",") + "M"
-        if (magnitude >= 1000) return Math.round(value / 1000) + "k"
-        return Math.round(value).toString()
+        var unit = 1, suffix = ""
+        if (magnitude >= 1000000) { unit = 1000000; suffix = "M" }
+        else if (magnitude >= 1000) { unit = 1000; suffix = "k" }
+        var gap = (span === undefined ? magnitude : span / 3) / unit
+        var decimals = gap >= 1 ? 0 : gap >= 0.1 ? 1 : gap >= 0.01 ? 2 : 3
+        if (suffix === "M") decimals = Math.max(decimals, 1)
+        return (value / unit).toFixed(decimals).replace(".", app.decimalMark) + suffix
     }
 
     Text {
@@ -180,7 +187,7 @@ Item {
                 ctx.stroke()
                 ctx.fillStyle = Theme.faint
                 ctx.textAlign = "right"
-                ctx.fillText(root.shortNumber(value), left - 10, y)
+                ctx.fillText(root.shortNumber(value, high - low), left - 10, y)
             }
 
             ctx.textBaseline = "alphabetic"
