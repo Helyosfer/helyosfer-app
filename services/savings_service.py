@@ -173,7 +173,7 @@ class SavingsService:
 
     @staticmethod
     def deposit_to_goal(goal_id, amount, account_id=DEFAULT_ACCOUNT_ID,
-                       goal_uid=None, effective_at=None):
+                       goal_uid=None, effective_at=None, *, within=None):
         """Transfers money from the main account into the goal (atomic isolation).
 
         The insufficient-balance guard was removed: the account may go
@@ -185,6 +185,10 @@ class SavingsService:
         `effective_at` is the day the move belongs to. When that day has
         passed, the ledger carries it on that day: an automatic contribution
         is recorded when it was due, however late the application is opened.
+
+        `within(cursor)` runs inside the same transaction, just before the
+        commit: an automatic contribution marks its month there, so the
+        money and the mark are written together or not at all.
         """
         from database.db import _extend_ledger_back, past_event_stamp
 
@@ -199,7 +203,7 @@ class SavingsService:
             _assert_identity(cursor, goal_id, goal_uid)
 
             cursor.execute(
-                "UPDATE accounts SET balance = balance - ? WHERE id = ?",
+                "UPDATE accounts SET balance = ROUND(balance - ?, 2) WHERE id = ?",
                 (amount, account_id),
             )
             if cursor.rowcount == 0:
@@ -240,6 +244,8 @@ class SavingsService:
                 cursor, SAVINGS_GOAL, goal_id, amount, goal_now,
                 "savings_deposit", account_id, ts=stamp,
             )
+            if within is not None:
+                within(cursor)
 
             conn.commit()
             return SavingsService._get_goal_row(cursor, goal_id)

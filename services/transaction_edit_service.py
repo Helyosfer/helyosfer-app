@@ -29,7 +29,9 @@ from utils.errors import DecryptionError
 from utils.financial_decimal import decimal_from, fiat
 
 # Categories written by the application itself; never offered in a form.
-SYSTEM_CATEGORIES = ("Varlık Alımı", "Varlık Satışı", "Kredi Taksiti", "Borç Ödeme")
+SYSTEM_CATEGORIES = (
+    "Varlık Alımı", "Varlık Satışı", "Kredi Taksiti", "Borç Ödeme", "Transfer",
+)
 
 NOT_FOUND = "İşlem bulunamadı."
 LINKED = "Bu işlem uygulama tarafından oluşturuldu ve buradan değiştirilemez."

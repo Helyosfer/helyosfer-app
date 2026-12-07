@@ -21,10 +21,13 @@ from __future__ import annotations
 
 import calendar
 import datetime
+import sqlite3
 
 from database.db import get_connection
 from services.savings_service import STATUS_COMPLETED, SavingsService
+from utils.errors import HelyosferError
 from utils.financial_decimal import fiat
+from utils.logging_config import get_logger
 
 _TABLE = """
     CREATE TABLE IF NOT EXISTS savings_auto_contributions (
@@ -168,18 +171,6 @@ def is_due(contribution: dict, today: datetime.date) -> bool:
     return bool(due_days(contribution, today))
 
 
-def _mark(goal_uid, month) -> None:
-    conn = _connection()
-    try:
-        conn.execute(
-            "UPDATE savings_auto_contributions SET last_month = ? WHERE goal_uid = ?",
-            (month, goal_uid),
-        )
-        conn.commit()
-    finally:
-        conn.close()
-
-
 def process_due_contributions(today: datetime.date | None = None) -> int:
     """Moves every contribution that is due; returns how many were moved.
 
@@ -194,26 +185,46 @@ def process_due_contributions(today: datetime.date | None = None) -> int:
     goals = {goal["goal_uid"]: goal for goal in SavingsService.get_goals()}
     moved = 0
     for goal_uid, plan in plans.items():
-        goal = goals.get(goal_uid)
-        if goal is None or goal["status"] == STATUS_COMPLETED:
+        try:
+            moved += _process_plan(goal_uid, plan, goals.get(goal_uid), today)
+        except (ValueError, sqlite3.Error, HelyosferError):
+            # One goal's failure is logged and the others still move, as
+            # promised above; it used to stop every goal after it.
+            get_logger().exception("Otomatik birikim işlenemedi")
+    return moved
+
+
+def _process_plan(goal_uid, plan, goal, today) -> int:
+    if goal is None or goal["status"] == STATUS_COMPLETED:
+        clear_contribution(goal_uid)
+        return 0
+    moved = 0
+    saved = fiat(goal["current_amount"])
+    for day in due_days(plan, today):
+        amount = min(fiat(plan["amount"]), fiat(goal["target_amount"]) - saved)
+        if amount <= 0:
             clear_contribution(goal_uid)
-            continue
-        saved = fiat(goal["current_amount"])
-        for day in due_days(plan, today):
-            amount = min(fiat(plan["amount"]), fiat(goal["target_amount"]) - saved)
-            if amount <= 0:
-                clear_contribution(goal_uid)
-                break
-            if _account_balance(plan["account_id"]) < amount:
-                # This month waits, and so do the ones after it.
-                break
-            SavingsService.deposit_to_goal(
-                goal["id"], float(amount), plan["account_id"], goal_uid=goal_uid,
-                effective_at=f"{day.isoformat()} 12:00:00",
+            break
+        if _account_balance(plan["account_id"]) < amount:
+            # This month waits, and so do the ones after it.
+            break
+        month = day.strftime("%Y-%m")
+
+        def mark(cursor, month=month):
+            # In the deposit's own transaction: a crash between moving the
+            # money and noting the month used to move it again next time.
+            cursor.execute(
+                "UPDATE savings_auto_contributions SET last_month = ?"
+                " WHERE goal_uid = ?",
+                (month, goal_uid),
             )
-            _mark(goal_uid, day.strftime("%Y-%m"))
-            saved += amount
-            moved += 1
+
+        SavingsService.deposit_to_goal(
+            goal["id"], float(amount), plan["account_id"], goal_uid=goal_uid,
+            effective_at=f"{day.isoformat()} 12:00:00", within=mark,
+        )
+        saved += amount
+        moved += 1
     return moved
 
 

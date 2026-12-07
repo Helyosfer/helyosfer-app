@@ -252,5 +252,46 @@ class SavingsAutoServiceTest(unittest.TestCase):
         self.assertFalse(process_due_items())
 
 
+    def test_a_failure_after_the_money_moved_moves_nothing(self):
+        from services import savings_service
+
+        self._plan(500.0, 10)
+        real = savings_service.SavingsService.deposit_to_goal
+
+        def broken(*args, within=None, **kwargs):
+            def explode(cursor):
+                within(cursor)
+                raise ValueError("power cut before the commit")
+            return real(*args, within=explode, **kwargs)
+
+        with mock.patch.object(savings_service.SavingsService,
+                               "deposit_to_goal", side_effect=broken):
+            self.assertEqual(self._run(2026, 3, 10), 0)
+        self.assertEqual(self._state(), (10000.0, 0.0))
+        # Next time it moves exactly once.
+        self.assertEqual(self._run(2026, 3, 11), 1)
+        self.assertEqual(self._state(), (9500.0, 500.0))
+        self.assertEqual(self._run(2026, 3, 12), 0)
+
+    def test_one_failing_goal_does_not_stop_the_others(self):
+        from services import savings_auto_service
+        from services.savings_service import SavingsService
+
+        self._plan(500.0, 10)
+        other_id = SavingsService.create_goal("Car", 3000.0)
+        other = next(g for g in SavingsService.get_goals() if g["id"] == other_id)
+        savings_auto_service.set_contribution(
+            other["goal_uid"], self.account, 200.0, 10)
+        real = savings_auto_service._process_plan
+
+        def first_fails(goal_uid, *args):
+            if goal_uid == self.uid:
+                raise ValueError("broken goal")
+            return real(goal_uid, *args)
+
+        with mock.patch.object(savings_auto_service, "_process_plan",
+                               side_effect=first_fails):
+            self.assertEqual(self._run(2026, 3, 10), 1)
+
 if __name__ == "__main__":
     unittest.main()

@@ -419,10 +419,35 @@ class AccountService:
         return True, ""
 
     @staticmethod
-    def pay_credit_card_debt(credit_card_id, source_account_id, amount):
-        """Pays credit-card debt from a checking account."""
+    def _transfer_stamp(transaction_date):
+        """The moment a transfer belongs to: now, or a day in the past.
 
+        A future day is refused: unlike a normal transaction a transfer is
+        not kept pending, and moving the money at once under a future date
+        made both balances wrong until that day came.
+        """
+        import datetime
 
+        now = datetime.datetime.now()
+        if not transaction_date:
+            return now.strftime("%Y-%m-%d %H:%M:%S")
+        stamp = str(transaction_date).strip()
+        try:
+            day = datetime.date.fromisoformat(stamp[:10])
+        except ValueError as exc:
+            raise ValueError("Geçersiz tarih.") from exc
+        if day > now.date():
+            raise ValueError("İşlem tarihi gelecekte olamaz.")
+        return stamp if len(stamp) > 10 else f"{stamp} {now:%H:%M:%S}"
+
+    @staticmethod
+    def pay_credit_card_debt(credit_card_id, source_account_id, amount,
+                             description=None, transaction_date=None):
+        """Pays credit-card debt from a checking account.
+
+        The date and note given are kept (a payment typed in for last week
+        used to be recorded today, under a stock description).
+        """
         try:
             amount = float(fiat(amount))
         except (TypeError, ValueError) as exc:
@@ -434,7 +459,9 @@ class AccountService:
         if not card or card["account_type"] != CREDIT_CARD:
             raise ValueError("Geçersiz kredi kartı.")
 
-        debt = float(card["debt"])
+        # Rounded to the kurus: float sums such as 0.10 + 0.70 leave
+        # 0.7999999999, and paying the 0,80 on screen was then refused.
+        debt = round(float(card["debt"]), 2)
         if debt <= 0:
             raise ValueError("Bu kredi kartında ödenecek borç bulunmuyor.")
         if amount > debt:
@@ -446,71 +473,70 @@ class AccountService:
         if not source or source["account_type"] != CHECKING:
             raise ValueError("Ödeme yapılacak hesap vadesiz hesap olmalıdır.")
 
+        stamp = AccountService._transfer_stamp(transaction_date)
+        text_desc = (description or "").strip() or f"{card['name']} Borç Ödemesi"
+
+        from database.db import CARD_PAYMENT, adjust_account_balance, write_record_link
+        from services.transaction_service import SECRET_KEY
+        from utils.crypto import encrypt
+
+        enc_amount = encrypt(str(amount), SECRET_KEY)
+        enc_desc = encrypt(text_desc, SECRET_KEY)
         conn = get_connection()
         try:
             cursor = conn.cursor()
-
-
-            cursor.execute(
-                "UPDATE accounts SET balance = balance - ?"
+            cursor.execute("BEGIN IMMEDIATE")
+            row = cursor.execute(
+                "SELECT ROUND(balance, 2) AS balance FROM accounts"
                 " WHERE id = ? AND account_type = ?",
-                (amount, source_account_id, CHECKING),
-            )
-            if cursor.rowcount != 1:
-                raise ValueError("Hesap bakiyesi güncellenemedi.")
-
-            cursor.execute(
-                "UPDATE accounts SET balance = balance + ?"
-                " WHERE id = ? AND account_type = ? AND balance <= ?",
-                (amount, credit_card_id, CREDIT_CARD, -amount),
-            )
-            if cursor.rowcount != 1:
+                (credit_card_id, CREDIT_CARD),
+            ).fetchone()
+            if row is None or row["balance"] > -amount:
                 raise ValueError("Ödeme mevcut kart borcunu aşamaz.")
 
-
-            from database.db import record_balance_event, ACCOUNT
-            cursor.execute("SELECT balance FROM accounts WHERE id = ?", (source_account_id,))
-            new_source_balance = cursor.fetchone()["balance"]
-            record_balance_event(cursor, ACCOUNT, source_account_id, -amount, new_source_balance, "card_payment")
-
-            cursor.execute("SELECT balance FROM accounts WHERE id = ?", (credit_card_id,))
-            new_card_balance = cursor.fetchone()["balance"]
-            record_balance_event(cursor, ACCOUNT, credit_card_id, amount, new_card_balance, "card_payment")
-
-
-            from services.transaction_service import SECRET_KEY
-            from utils.crypto import encrypt
-            import datetime
-            date_now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-            enc_amount = encrypt(str(amount), SECRET_KEY)
-            desc = f"{card['name']} Borç Ödemesi"
-            enc_desc = encrypt(desc, SECRET_KEY)
-
-            cursor.execute("""
+            cursor.execute(
+                """
                 INSERT INTO transactions (account_id, amount, type, category, description, transaction_date)
                 VALUES (?, ?, ?, ?, ?, ?)
-            """, (source_account_id, enc_amount, "expense", "Borç Ödeme", enc_desc, date_now))
+                """,
+                (source_account_id, enc_amount, "expense", "Borç Ödeme", enc_desc, stamp),
+            )
             paid_from = cursor.lastrowid
-
-
-            cursor.execute("""
+            adjust_account_balance(
+                cursor, source_account_id, "expense", amount,
+                ref_id=paid_from, source="card_payment", effective_at=stamp,
+            )
+            cursor.execute(
+                """
                 INSERT INTO transactions (account_id, amount, type, category, description, transaction_date)
                 VALUES (?, ?, ?, ?, ?, ?)
-            """, (credit_card_id, enc_amount, "payment", "Borç Ödeme", enc_desc, date_now))
+                """,
+                (credit_card_id, enc_amount, "payment", "Borç Ödeme", enc_desc, stamp),
+            )
             paid_to = cursor.lastrowid
+            adjust_account_balance(
+                cursor, credit_card_id, "income", amount,
+                ref_id=paid_to, source="card_payment", effective_at=stamp,
+            )
             # Each half names the other, so the payment can be undone whole.
-            from database.db import CARD_PAYMENT, write_record_link
             write_record_link(cursor, paid_from, CARD_PAYMENT, paid_to)
             write_record_link(cursor, paid_to, CARD_PAYMENT, paid_from)
-
             conn.commit()
         finally:
+            # Closing without a commit discards the half-written transfer.
             conn.close()
+        from services.asset_service import mark_financial_data_changed
+        mark_financial_data_changed()
 
     @staticmethod
     def transfer_between_accounts(source_account_id, target_account_id, amount,
                                   description=None, transaction_date=None):
-        """Transfers money from a checking account to another checking account or credit card."""
+        """Moves money from a checking account to another account or a card.
+
+        To a card it is a card payment. Between two accounts it is filed
+        under "Transfer", which totals, budgets and insights leave out: the
+        money did not leave the user's hands.
+        """
         try:
             amount = float(fiat(amount))
         except (TypeError, ValueError) as exc:
@@ -532,20 +558,21 @@ class AccountService:
             raise ValueError("Hesap bulunamadı.")
 
         if target["account_type"] == CREDIT_CARD:
-            AccountService.pay_credit_card_debt(target_account_id, source_account_id, amount)
+            AccountService.pay_credit_card_debt(
+                target_account_id, source_account_id, amount,
+                description=description, transaction_date=transaction_date,
+            )
             return
 
-        import datetime
         from database.db import CARD_PAYMENT, adjust_account_balance, write_record_link
         from services.transaction_service import SECRET_KEY
         from utils.crypto import encrypt
 
-        stamp = (
-            str(transaction_date).strip()
-            if transaction_date
-            else datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        stamp = AccountService._transfer_stamp(transaction_date)
+        text_desc = (
+            (description or "").strip()
+            or f"{source['name']} → {target['name']}"
         )
-        text_desc = (description or "").strip() or f"{target['name']} Borç Ödemesi"
         enc_amount = encrypt(str(amount), SECRET_KEY)
         enc_desc = encrypt(text_desc, SECRET_KEY)
 
@@ -559,7 +586,7 @@ class AccountService:
                 INSERT INTO transactions (account_id, amount, type, category, description, transaction_date)
                 VALUES (?, ?, ?, ?, ?, ?)
                 """,
-                (source_account_id, enc_amount, "expense", "Borç Ödeme", enc_desc, stamp),
+                (source_account_id, enc_amount, "expense", "Transfer", enc_desc, stamp),
             )
             paid_from = cursor.lastrowid
             adjust_account_balance(
@@ -572,7 +599,7 @@ class AccountService:
                 INSERT INTO transactions (account_id, amount, type, category, description, transaction_date)
                 VALUES (?, ?, ?, ?, ?, ?)
                 """,
-                (target_account_id, enc_amount, "payment", "Borç Ödeme", enc_desc, stamp),
+                (target_account_id, enc_amount, "payment", "Transfer", enc_desc, stamp),
             )
             paid_to = cursor.lastrowid
             adjust_account_balance(
@@ -584,6 +611,7 @@ class AccountService:
             write_record_link(cursor, paid_to, CARD_PAYMENT, paid_from)
             conn.commit()
         finally:
+            # Closing without a commit discards the half-written transfer.
             conn.close()
         from services.asset_service import mark_financial_data_changed
         mark_financial_data_changed()
@@ -621,10 +649,23 @@ class AccountService:
                 "DELETE FROM transactions WHERE account_id = ?",
                 (credit_card_id,),
             )
+            # The card leaves the history with its events. Daily snapshots
+            # from its first day on were totals that included it; left in
+            # place, "balance on a past day" disagreed with today's total.
+            first_event = cursor.execute(
+                "SELECT MIN(ts) FROM balance_events"
+                " WHERE entity_type = ? AND entity_id = ?",
+                (ACCOUNT, credit_card_id),
+            ).fetchone()[0]
             cursor.execute(
                 "DELETE FROM balance_events WHERE entity_type = ? AND entity_id = ?",
                 (ACCOUNT, credit_card_id),
             )
+            if first_event:
+                cursor.execute(
+                    "DELETE FROM daily_balance_snapshot WHERE snapshot_date >= ?",
+                    (str(first_event)[:10],),
+                )
             cursor.execute(
                 "DELETE FROM accounts WHERE id = ? AND account_type = ?",
                 (credit_card_id, CREDIT_CARD),

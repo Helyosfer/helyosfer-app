@@ -10,7 +10,7 @@ from datetime import date
 from decimal import Decimal
 
 from database.db import (
-    COMPLETED_TX, get_active_recurring_payments, get_connection,
+    COMPLETED_TX, get_active_recurring_payments, get_connection, real_flow_sql,
 )
 from utils.crypto import decrypt
 from utils.errors import (
@@ -528,7 +528,7 @@ def _actual_category_totals(target_month, target_year):
             "WHERE type IN ('expense', 'Gider') "
             "AND strftime('%m', transaction_date) = ? "
             "AND strftime('%Y', transaction_date) = ? "
-            f"AND {COMPLETED_TX}",
+            f"AND {COMPLETED_TX} AND {real_flow_sql()}",
             (f"{int(target_month):02d}", str(int(target_year))),
         ).fetchall()
     finally:
@@ -641,7 +641,7 @@ def get_category_month_transactions(category_name, target_month, target_year):
             "AND category = ? "
             "AND strftime('%m', transaction_date) = ? "
             "AND strftime('%Y', transaction_date) = ? "
-            f"AND {COMPLETED_TX} "
+            f"AND {COMPLETED_TX} AND {real_flow_sql()} "
             "ORDER BY transaction_date DESC, id DESC",
             (str(category_name or ""), f"{int(target_month):02d}", str(int(target_year))),
         ).fetchall()

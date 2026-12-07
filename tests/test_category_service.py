@@ -100,7 +100,8 @@ class CategoryServiceTest(unittest.TestCase):
 
         self.assertEqual(
             set(protected_categories()),
-            {"Varlık Alımı", "Varlık Satışı", "Kredi Taksiti", "Borç Ödeme", "Dijital Abonelik"},
+            {"Varlık Alımı", "Varlık Satışı", "Kredi Taksiti", "Borç Ödeme", "Transfer",
+         "Dijital Abonelik"},
         )
         for name in protected_categories():
             with self.subTest(name=name):

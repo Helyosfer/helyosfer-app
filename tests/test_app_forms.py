@@ -184,6 +184,43 @@ class FormInputTest(unittest.TestCase):
                 parse_quick_entry("no numbers here")
 
 
+    def test_quick_entry_matches_whole_words_and_reads_income(self):
+        from unittest import mock
+        from app.accounts import parse_quick_entry
+
+        fake_cats = {
+            "expense": [(1, "Süpermarket"), (2, "Su"), (3, "Doğalgaz"),
+                        (4, "Ev Kirası"), (5, "Taksi"), (6, "Dışarıda Yemek"),
+                        (7, "Diğer Gider")],
+            "income": [(8, "Maaş"), (9, "Prim"), (10, "Ev Kirası (Gelir)"),
+                       (11, "Faiz Getirisi")],
+        }
+
+        def parse(text):
+            entry = parse_quick_entry(text)
+            return entry["kind"], entry["amount"], entry["category"]
+
+        with mock.patch("services.queries.CategoryService.get_categories",
+                        side_effect=fake_cats.get):
+            self.assertEqual(parse("250 Süpermarket")[2], "Süpermarket")
+            self.assertEqual(parse("250 Migros süpermarket")[2], "Süpermarket")
+            self.assertNotEqual(parse("100 sushi")[2], "Su")
+            self.assertNotEqual(parse("45 gazete")[2], "Doğalgaz")
+            self.assertNotEqual(parse("30 kiraz")[2], "Ev Kirası")
+            self.assertEqual(parse("12000 kirası")[2], "Ev Kirası")
+            self.assertNotEqual(parse("200 taksit")[2], "Taksi")
+            self.assertEqual(parse("45.000 Maaş"), ("income", 45000.0, "Maaş"))
+            self.assertEqual(parse("+500 vadesiz hesap faizi")[2],
+                             "Faiz Getirisi")
+            self.assertNotEqual(parse("+3000 primary job")[2], "Prim")
+            self.assertEqual(parse("3 kahve 150")[1], 150.0)
+            self.assertEqual(parse("12.50 coffee")[1], 12.5)
+            with self.assertRaises(FormError):
+                parse_quick_entry("0,001 market")
+            with self.assertRaises(FormError):
+                parse_quick_entry("99999999999999999 market")
+
+
 if __name__ == "__main__":
     unittest.main()
 

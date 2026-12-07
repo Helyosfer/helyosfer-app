@@ -124,6 +124,28 @@ CARD_PAYMENT = "card_payment"
 ASSET_PURCHASE = "asset_purchase"
 ASSET_SALE = "asset_sale"
 
+# Money moved between the user's own pockets: a card paid from an account, a
+# transfer, an asset bought or sold. Counting those as spending or income
+# counted card purchases twice (once when made, once when the card was paid)
+# and made a gold purchase look like a bad month. Totals, budgets, insights
+# and forecasts leave them out; the account's own list still shows them.
+INTERNAL_CATEGORIES = ("Varlık Alımı", "Varlık Satışı", "Transfer")
+_INTERNAL_KINDS = (CARD_PAYMENT, ASSET_PURCHASE, ASSET_SALE)
+
+
+def real_flow_sql(alias: str = "") -> str:
+    """SQL condition: the transaction is real income or spending."""
+    prefix = f"{alias}." if alias else ""
+    categories = ", ".join(f"'{name}'" for name in INTERNAL_CATEGORIES)
+    kinds = ", ".join(f"'{kind}'" for kind in _INTERNAL_KINDS)
+    return (
+        f"(IFNULL({prefix}category, '') NOT IN ({categories})"
+        f" AND {prefix}type != 'payment'"
+        f" AND NOT EXISTS (SELECT 1 FROM record_links AS real_flow_link"
+        f" WHERE real_flow_link.transaction_id = {prefix}id"
+        f" AND real_flow_link.kind IN ({kinds})))"
+    )
+
 
 def _ensure_record_links(cursor):
     cursor.execute("""
@@ -319,8 +341,10 @@ def adjust_account_balance(cursor, account_id, transaction_type, amount,
     follow the dates of the transactions and not the day they were typed in.
     """
     delta = amount if transaction_type in ("income", "Gelir") else -amount
+    # Kept to the kurus: float sums otherwise drift (0.10 + 0.70 gave
+    # 0.7999999999), and a debt of 0,80 could then not be paid off exactly.
     cursor.execute(
-        "UPDATE accounts SET balance = balance + ? WHERE id = ?",
+        "UPDATE accounts SET balance = ROUND(balance + ?, 2) WHERE id = ?",
         (delta, account_id),
     )
 
