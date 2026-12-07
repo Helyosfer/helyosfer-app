@@ -109,6 +109,17 @@ class EncryptedFieldInventoryTest(unittest.TestCase):
             json_path=legacy_json, db_path=self.db_path
         )
 
+        # notifications (payload): a first check sets the start, an income
+        # after it is told about.
+        from services.notification_service import run_checks
+        from services.transaction_service import TransactionService as _Tx
+
+        run_checks()
+        _Tx.add_transaction(
+            self._first_account_id(), 100.0, "income", "Maaş", "Maaş",
+            detect_subscription=False)
+        run_checks()
+
     def _columns_holding_encrypted_data(self):
         """The (table, column) pairs really carrying AEAD data on disk."""
         found = set()
@@ -128,6 +139,12 @@ class EncryptedFieldInventoryTest(unittest.TestCase):
                         if isinstance(value, str) and value.startswith(AEAD_PREFIX):
                             found.add((table, column))
         return found
+
+    @staticmethod
+    def _first_account_id():
+        from services.account_service import AccountService
+
+        return AccountService.get_accounts()[0]["id"]
 
     def test_setup_covers_every_declared_table(self):
         """The setup must really write encrypted data into EVERY table in the map.
