@@ -9,8 +9,8 @@ from PySide6.QtCore import Property, QUrl, Signal, Slot
 import database.db
 
 from app.accounts import FormError, _Mutating
-from app.controllers import format_amount
-from app.language import later, say
+from app.controllers import format_amount, short_date
+from app.language import later, say, tr
 from services.background_task_manager import BackgroundTaskManager
 from utils.logging_config import get_logger
 
@@ -352,14 +352,103 @@ class SettingsController(_Mutating):
             say("Exported {0} rows to {1}. The file is not encrypted; store it carefully.", result[1], os.path.basename(result[0]))
         ), UNWRITABLE)
 
+    previewChanged = Signal()
+
+    @Property("QVariantMap", notify=previewChanged)
+    def csvPreview(self):
+        """What the chosen import would do; see `previewCsv`."""
+        return getattr(self, "_csv_preview", {})
+
+    @staticmethod
+    def _mapping(date_col, amount_col, text_col):
+        mapping = {}
+        for key, value in (("tarih", date_col), ("tutar", amount_col),
+                           ("aciklama", text_col)):
+            if value is not None and int(value) >= -1 and int(value) != -2:
+                mapping[key] = int(value)
+        return mapping or None
+
+    @Slot(str, int, int, int, int, int)
+    def previewCsv(self, url, account_id, flip, date_col, amount_col, text_col):
+        """Reads the file as the import would and shows the first rows.
+
+        `flip`: -1 decides by the account (a card statement lists purchases
+        as positive), 0 and 1 say it. A column of -2 keeps the detected one.
+        """
+        from services.migration_service import preview_csv
+
+        def work():
+            if account_id < 0:
+                raise FormError(say("Choose the account the transactions belong to."))
+            return preview_csv(
+                local_path(url), account_id,
+                None if flip < 0 else bool(flip),
+                self._mapping(date_col, amount_col, text_col))
+
+        def loaded(result):
+            columns = result["columns"]
+            self._csv_preview = {
+                "headers": [
+                    {"key": index, "label": name or say("Column {0}", index + 1)}
+                    for index, name in enumerate(result["headers"])
+                ],
+                "dateCol": columns.get("tarih", -1),
+                "amountCol": columns.get("tutar", -1),
+                "textCol": columns.get("aciklama", -1),
+                "flip": result["positive_is_expense"],
+                "rows": [
+                    {
+                        "date": short_date(row["date"]) + " " + row["date"][:4],
+                        "amount": ("+" if row["type"] == "income" else "−")
+                        + format_amount(row["amount"]) + " ₺",
+                        "income": row["type"] == "income",
+                        "category": tr(row["category"]),
+                        "text": row["description"],
+                        "duplicate": row["duplicate"],
+                    }
+                    for row in result["rows"]
+                ],
+                "summary": say(
+                    "{0} rows will be added, {1} are already in the account, {2} "
+                    "could not be read. Net effect: {3} ₺.",
+                    result["count"] - result["duplicates"], result["duplicates"],
+                    result["skipped"],
+                    ("−" if result["net"] < 0 else "+") + format_amount(result["net"])),
+            }
+            self.previewChanged.emit()
+
+        def failed(error):
+            from app.accounts import is_explained, user_message
+
+            self._csv_preview = {}
+            self.previewChanged.emit()
+            self._set_message(user_message(error) if is_explained(error)
+                              else say(UNREADABLE_CSV))
+
+        # Not `_run`: a preview is not a save and must not close the dialog.
+        self._set_message("")
+        self._tasks.submit("csv-preview", lambda _cancel: work(),
+                           on_success=loaded, on_error=failed, replace=True)
+
+    @Slot(str, int, int, int, int, int)
+    def importCsvWith(self, url, account_id, flip, date_col, amount_col, text_col):
+        """The import as previewed: same columns, same sign rule."""
+        self._import(url, account_id, None if flip < 0 else bool(flip),
+                     self._mapping(date_col, amount_col, text_col))
+
     @Slot(str, int)
     def importCsv(self, url, account_id):
+        self._import(url, account_id, None, None)
+
+    def _import(self, url, account_id, flip, mapping):
         def work():
             from services.migration_service import import_transactions_from_csv
 
             if account_id < 0:
                 raise FormError(say("Choose the account the transactions belong to."))
-            return import_transactions_from_csv(local_path(url), account_id)
+            return import_transactions_from_csv(
+                local_path(url), account_id, positive_is_expense=flip,
+                mapping=mapping)
 
         def done(result):
             imported, skipped, net, duplicates = result

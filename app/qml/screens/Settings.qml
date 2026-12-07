@@ -1057,20 +1057,39 @@ Item {
         id: importDialog
         objectName: "importDialog"
         property string file: ""
+        // -1: decided by the account; 0/1: the user's choice.
+        property int flip: -1
+        width: Math.min(760, parent ? parent.width - 48 : 760)
         title: qsTr("Import transactions")
-        subtitle: qsTr("Each row is added as a transaction with its original date and changes the account's balance.")
+        subtitle: qsTr("Each row is added as a transaction with its original date and changes the account's balance. Check the rows below before importing.")
 
         function openFor(url) {
             file = url
+            flip = -1
             settings.clearMessage()
             if (accounts.options.length === 1) target.select(accounts.options[0].key)
             else target.select(-1)
             open()
+            refresh()
+        }
+        function column(choice) { return choice.currentKey === undefined ? -2 : choice.currentKey }
+        function refresh() {
+            if (target.currentKey === undefined || target.currentKey < 0) return
+            settings.previewCsv(file, target.currentKey, flip,
+                                column(dateColumn), column(amountColumn), column(textColumn))
         }
 
         Connections {
             target: settings
             function onSaved() { if (importDialog.visible) importDialog.close() }
+            function onPreviewChanged() {
+                var p = settings.csvPreview
+                if (p.headers === undefined) return
+                dateColumn.select(p.dateCol)
+                amountColumn.select(p.amountCol)
+                textColumn.select(p.textCol)
+                if (importDialog.flip < 0) flipToggle.checked = p.flip
+            }
         }
 
         Choice {
@@ -1079,7 +1098,103 @@ Item {
             label: qsTr("Add to account")
             placeholder: qsTr("Choose an account")
             model: accounts.options
+            onActivated: importDialog.refresh()
         }
+
+        Row {
+            width: parent.width
+            spacing: 12
+            visible: settings.csvPreview.headers !== undefined
+            Choice {
+                id: dateColumn
+                width: (parent.width - 24) / 3
+                label: qsTr("Date column")
+                model: settings.csvPreview.headers || []
+                onActivated: importDialog.refresh()
+            }
+            Choice {
+                id: amountColumn
+                width: (parent.width - 24) / 3
+                label: qsTr("Amount column")
+                model: settings.csvPreview.headers || []
+                onActivated: importDialog.refresh()
+            }
+            Choice {
+                id: textColumn
+                width: (parent.width - 24) / 3
+                label: qsTr("Description column")
+                model: settings.csvPreview.headers || []
+                onActivated: importDialog.refresh()
+            }
+        }
+
+        Toggle {
+            id: flipToggle
+            visible: settings.csvPreview.headers !== undefined
+            text: qsTr("Purchases are listed as positive amounts (a card statement)")
+            onToggled: { importDialog.flip = checked ? 1 : 0; importDialog.refresh() }
+        }
+
+        Text {
+            width: parent.width
+            visible: (settings.csvPreview.summary || "").length > 0
+            text: settings.csvPreview.summary || ""
+            color: Theme.text
+            font.family: Theme.uiFont
+            font.pixelSize: Theme.size(13)
+            wrapMode: Text.WordWrap
+        }
+
+        Column {
+            width: parent.width
+            Repeater {
+                model: settings.csvPreview.rows || []
+                Item {
+                    required property var modelData
+                    width: parent.width
+                    height: 26
+                    opacity: modelData.duplicate ? 0.45 : 1
+                    Text {
+                        id: previewDate
+                        width: 100
+                        text: modelData.date
+                        color: Theme.muted
+                        font.family: Theme.dataFont
+                        font.pixelSize: Theme.size(12)
+                    }
+                    Text {
+                        anchors.left: previewDate.right
+                        width: parent.width - 100 - 300
+                        text: modelData.text + (modelData.duplicate ? "  ·  " + qsTr("already in the account") : "")
+                        color: Theme.text
+                        elide: Text.ElideRight
+                        font.family: Theme.uiFont
+                        font.pixelSize: Theme.size(12)
+                    }
+                    Text {
+                        anchors.right: previewAmount.left
+                        anchors.rightMargin: 12
+                        width: 160
+                        text: modelData.category
+                        color: Theme.muted
+                        elide: Text.ElideRight
+                        font.family: Theme.uiFont
+                        font.pixelSize: Theme.size(12)
+                    }
+                    Text {
+                        id: previewAmount
+                        anchors.right: parent.right
+                        width: 120
+                        horizontalAlignment: Text.AlignRight
+                        text: modelData.amount
+                        color: modelData.income ? Theme.up : Theme.text
+                        font.family: Theme.dataFont
+                        font.pixelSize: Theme.size(12)
+                    }
+                }
+            }
+        }
+
         Notice { width: parent.width; text: settings.message }
 
         footer: [
@@ -1087,8 +1202,10 @@ Item {
             PrimaryButton {
                 text: settings.busy ? qsTr("Importing…") : qsTr("Import")
                 enabled: !settings.busy
-                onClicked: settings.importCsv(importDialog.file,
-                                              target.currentKey === undefined ? -1 : target.currentKey)
+                onClicked: settings.importCsvWith(importDialog.file,
+                    target.currentKey === undefined ? -1 : target.currentKey,
+                    importDialog.flip, importDialog.column(dateColumn),
+                    importDialog.column(amountColumn), importDialog.column(textColumn))
             }
         ]
     }

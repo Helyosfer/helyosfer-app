@@ -16,6 +16,8 @@ Column {
     // The key last chosen, by `select` or by hand. A rebuilt model makes the
     // box fall back to its first entry; `restore` puts this choice back.
     property var wanted: undefined
+    // A choice made by hand (not by `select`).
+    signal activated()
 
     function select(key) {
         wanted = key
@@ -46,7 +48,7 @@ Column {
         model: root.model
         textRole: "label"
         currentIndex: -1
-        onActivated: root.wanted = root.currentKey
+        onActivated: { root.wanted = root.currentKey; root.activated() }
         Accessible.name: root.label.length > 0 ? root.label : root.placeholder
         onModelChanged: root.restore()
         font.family: Theme.uiFont

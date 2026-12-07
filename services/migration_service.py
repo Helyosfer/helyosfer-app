@@ -473,7 +473,7 @@ def _signed_amount(raw, *, own_format):
 
 
 def parse_transactions_csv(path, *, positive_is_expense=False,
-                           categories=None, rules=None):
+                           categories=None, rules=None, mapping=None):
     """Extracts the importable transaction rows from a CSV.
 
     `positive_is_expense`: for a card statement, which lists purchases as
@@ -488,6 +488,17 @@ def parse_transactions_csv(path, *, positive_is_expense=False,
             raise CsvUnreadableError("CSV dosyasında tarih ve tutar sütunu bulunamadı.")
         return [], 0
     start, delimiter, columns = located
+    if mapping:
+        # The user's own choice of columns (the import preview); -1 drops one.
+        columns = dict(columns)
+        for key, index in mapping.items():
+            if index is None or int(index) < 0:
+                columns.pop(key, None)
+            else:
+                columns[key] = int(index)
+        if "tutar" in mapping and int(mapping["tutar"]) >= 0:
+            columns.pop("borc_tutari", None)
+            columns.pop("alacak_tutari", None)
     own_format = CSV_VERSION_COLUMN in columns
     reader = csv.reader(lines[start + 1:], delimiter=delimiter)
 
@@ -624,8 +635,56 @@ def _known_categories():
     return known
 
 
+def csv_columns(path):
+    """(header cells, {column: index}) as the import would read the file."""
+    lines = _read_text(path).splitlines()
+    located = _locate_header(lines)
+    if located is None:
+        raise CsvUnreadableError("CSV dosyasında tarih ve tutar sütunu bulunamadı.")
+    start, delimiter, columns = located
+    cells = next(csv.reader([lines[start]], delimiter=delimiter), [])
+    return cells, columns
+
+
+def preview_csv(path, account_id, positive_is_expense=None, mapping=None,
+                limit=15):
+    """What an import would do, without doing it.
+
+    {headers, columns, rows: first `limit` [{date, type, category, amount,
+    description, duplicate}], count, skipped, duplicates, net}
+    """
+    headers, columns = csv_columns(path)
+    if positive_is_expense is None:
+        positive_is_expense = _is_credit_card(account_id)
+    records, skipped = parse_transactions_csv(
+        path, positive_is_expense=positive_is_expense,
+        categories=_known_categories(), rules=_user_rules(), mapping=mapping,
+    )
+    present = _existing_transaction_keys(account_id) if records else Counter()
+    rows, duplicates, net = [], 0, 0.0
+    for rec in records:
+        key = _transaction_key(rec["date"], rec["type"], rec["category"],
+                               rec["amount"], rec["description"] or rec["category"])
+        duplicate = present[key] > 0
+        if duplicate:
+            present[key] -= 1
+            duplicates += 1
+        else:
+            net += rec["amount"] if rec["type"] == "income" else -rec["amount"]
+        if len(rows) < limit:
+            rows.append(dict(rec, duplicate=duplicate))
+    if mapping:
+        columns = {**columns, **{k: int(v) for k, v in mapping.items()}}
+    return {
+        "headers": headers, "columns": columns, "rows": rows,
+        "count": len(records), "skipped": skipped,
+        "duplicates": duplicates, "net": round(net, 2),
+        "positive_is_expense": bool(positive_is_expense),
+    }
+
+
 def import_transactions_from_csv(path, account_id=DEFAULT_ACCOUNT_ID,
-                                 positive_is_expense=None):
+                                 positive_is_expense=None, mapping=None):
     """Imports the transactions in a CSV through TransactionService.
 
     Because encryption and the accounts.balance update happen atomically
@@ -647,6 +706,7 @@ def import_transactions_from_csv(path, account_id=DEFAULT_ACCOUNT_ID,
         ),
         categories=_known_categories(),
         rules=_user_rules(),
+        mapping=mapping,
     )
     present = _existing_transaction_keys(account_id) if records else Counter()
     net_delta = 0.0
