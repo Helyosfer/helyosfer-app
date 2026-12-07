@@ -15,7 +15,9 @@ import datetime
 import sqlite3
 import threading
 
-from database.db import COMPLETED_TX, COMPLETED_TX_T, SECRET_KEY, managed_connection
+from database.db import (
+    COMPLETED_TX, COMPLETED_TX_T, SECRET_KEY, managed_connection, real_flow_sql,
+)
 from services.dashboard_period_service import (
     PERIOD_DAYS, calculate_balance_change, period_bounds,
 )
@@ -63,25 +65,25 @@ def compute_dashboard_metrics(filter_text: str = DEFAULT_PERIOD) -> dict:
                    IFNULL(c.importance, 'extra') AS importance
             FROM transactions t
             LEFT JOIN categories c ON t.category = c.name
-            WHERE {COMPLETED_TX_T}
+            WHERE {COMPLETED_TX_T} AND {real_flow_sql("t")}
         """).fetchall()
         if period_start is None:
             period_rows = conn.execute(
                 f"SELECT id, amount, type, 'extra' AS importance "
-                f"FROM transactions WHERE {COMPLETED_TX}"
+                f"FROM transactions WHERE {COMPLETED_TX} AND {real_flow_sql()}"
             ).fetchall()
         else:
             period_rows = conn.execute(
                 f"SELECT id, amount, type, 'extra' AS importance "
                 f"FROM transactions WHERE date(transaction_date) BETWEEN ? AND ?"
-                f" AND {COMPLETED_TX}",
+                f" AND {COMPLETED_TX} AND {real_flow_sql()}",
                 (period_start.isoformat(), period_end.isoformat()),
             ).fetchall()
         recent_rows = conn.execute(f"""
             SELECT id, type, amount, 'extra' AS importance
             FROM transactions
-            WHERE date(transaction_date) >= date('now', '-30 days', 'localtime')
-              AND {COMPLETED_TX}
+            WHERE date(transaction_date) >= date('now', '-29 days', 'localtime')
+              AND {COMPLETED_TX} AND {real_flow_sql()}
         """).fetchall()
 
     summary = summarize_transactions(all_rows)

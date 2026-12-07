@@ -25,7 +25,9 @@ from typing import Any
 import statistics
 from datetime import datetime, timedelta
 
-from database.db import COMPLETED_TX, get_connection, managed_connection, SECRET_KEY
+from database.db import (
+    COMPLETED_TX, SECRET_KEY, get_connection, managed_connection, real_flow_sql,
+)
 from utils.crypto import decrypt
 
 
@@ -146,6 +148,7 @@ def _load_transactions(lookback_days, types, decrypt_description=True):
             WHERE type IN ({placeholders})
               AND date(transaction_date) >= date('now', ?, 'localtime')
               AND {COMPLETED_TX}
+              AND {real_flow_sql()}
             ORDER BY transaction_date ASC
             """,
             (*types, f"-{int(lookback_days)} days"),

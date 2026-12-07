@@ -625,8 +625,65 @@ _QUICK_KEYWORDS = {
 }
 
 
+# Endings Turkish adds to a word ("faizi", "marketten", "kirasi"), in the
+# folded form `normalize` gives. A keyword matches a word only as itself or
+# with one of these after it, so "kira" finds "kirasi" but not "kiraz", and
+# "su" never finds "sushi" or "supermarket".
+_SUFFIXES = frozenset((
+    "i", "u", "a", "e", "si", "su", "sa", "se", "yi", "yu", "ya", "ye",
+    "in", "un", "nin", "nun", "na", "ne", "da", "de", "ta", "te", "dan",
+    "den", "tan", "ten", "la", "le", "yla", "yle", "lar", "ler", "lari",
+    "leri", "ci", "cu", "ciler", "cular", "s",
+))
+_NUMBER = r"[+\u2212-]?\d[\d.,]*"
+
+
+def _word_matches(word: str, keyword: str) -> bool:
+    return word == keyword or (
+        word.startswith(keyword) and word[len(keyword):] in _SUFFIXES
+    )
+
+
+def _phrase_in(words: list[str], phrase: str) -> bool:
+    """Whole-word match of a (possibly multi-word) folded phrase."""
+    import re
+
+    parts = re.findall(r"[a-z0-9]+", phrase)
+    if not parts:
+        return False
+    for start in range(len(words) - len(parts) + 1):
+        window = words[start:start + len(parts)]
+        if window[:-1] == parts[:-1] and _word_matches(window[-1], parts[-1]):
+            return True
+    return False
+
+
+def _match_category(words, kind, available):
+    """The category a note names, by whole words; "" if none does."""
+    from services.search_service import normalize
+
+    for cat in available:
+        if _phrase_in(words, normalize(cat)) or _phrase_in(words, normalize(tr(cat))):
+            return cat
+    available_set = set(available)
+    for keywords, target_cat in _QUICK_KEYWORDS.get(kind, ()):
+        if target_cat in available_set and any(
+            _phrase_in(words, keyword) for keyword in keywords
+        ):
+            return target_cat
+    return ""
+
+
 def parse_quick_entry(raw_text: str) -> dict:
-    """Extracts amount, direction, description and a best-guess category from one line."""
+    """Extracts amount, direction, description and a best-guess category from one line.
+
+    - The amount is the number at the end of the line when there is one
+      ("3 kahve 150" is 150), otherwise the one at the start.
+    - "+" means income and "-" spending; with neither, a note that names an
+      income ("45.000 Maaş") is income and anything else is spending.
+    - Categories are matched on whole words (with Turkish endings), so
+      "Süpermarket" is no longer the water bill and "kiraz" is not rent.
+    """
     import re
     from services.queries import CategoryService
     from services.search_service import normalize
@@ -636,50 +693,45 @@ def parse_quick_entry(raw_text: str) -> dict:
     if not cleaned:
         raise FormError(say("Enter the {0}.", say("amount")))
 
-    # Match a leading or trailing number (e.g. "250,50 Market" or "Market 250,50" or "+5000 Maas")
-    pattern = re.compile(r"^([+−-]?\s*\d[\d.,]*)\s*(.*)$|^(.*?)\s+([+−-]?\s*\d[\d.,]*)$")
-    match = pattern.match(cleaned)
-    if not match:
+    trailing = re.match(rf"^(.*?)\s+({_NUMBER})\s*(?:₺|tl|TL)?$", cleaned)
+    leading = re.match(rf"^({_NUMBER})\s*(?:₺|tl|TL)?(?:\s+(.*))?$", cleaned)
+    if trailing and re.search(r"\D", trailing.group(1) or ""):
+        note, raw_num = trailing.group(1), trailing.group(2)
+    elif leading:
+        raw_num, note = leading.group(1), leading.group(2) or ""
+    elif trailing:
+        note, raw_num = trailing.group(1), trailing.group(2)
+    else:
         raise FormError(say("Enter a valid {0}, for example 1.250,50.", say("amount")))
 
-    if match.group(1) is not None:
-        raw_num, note = match.group(1), match.group(2)
-    else:
-        note, raw_num = match.group(3), match.group(4)
-
     raw_num = raw_num.strip()
-    kind = "income" if raw_num.startswith("+") else "expense"
-    num_text = raw_num.lstrip("+−- ").strip()
+    num_text = raw_num.lstrip("+\u2212- ").strip()
     amount = read_amount(num_text, say("amount"))
     description = (note or "").strip()
+    words = re.findall(r"[a-z0-9]+", normalize(description))
 
-    folded = normalize(description)
-    words = set(folded.split())
-    available = [
-        row[1] for row in CategoryService.get_categories(kind)
-        if row[1] not in SYSTEM_CATEGORIES
-    ]
-    available_set = set(available)
+    def options(kind):
+        return [
+            row[1] for row in CategoryService.get_categories(kind)
+            if row[1] not in SYSTEM_CATEGORIES
+        ]
 
-    chosen = ""
-    if folded:
-        # 1. Exact or substring match against user's or built-in category names (TR & EN)
-        for cat in available:
-            if normalize(cat) in folded or normalize(tr(cat)) in folded:
-                chosen = cat
-                break
-        # 2. Keyword heuristics
-        if not chosen:
-            for keywords, target_cat in _QUICK_KEYWORDS.get(kind, ()):
-                if target_cat in available_set and any(
-                    kw in words or kw in folded for kw in keywords
-                ):
-                    chosen = target_cat
-                    break
+    if raw_num.startswith("+"):
+        kind = "income"
+    elif raw_num.startswith(("-", "\u2212")):
+        kind = "expense"
+    else:
+        as_income = _match_category(words, "income", options("income"))
+        as_expense = _match_category(words, "expense", options("expense"))
+        kind = "income" if as_income and not as_expense else "expense"
 
+    available = options(kind)
+    chosen = _match_category(words, kind, available) if words else ""
     if not chosen:
-        default_cat = "Maaş" if kind == "income" else "Süpermarket"
-        chosen = default_cat if default_cat in available_set else (available[0] if available else default_cat)
+        default_cat = "Maaş" if kind == "income" else (
+            "Diğer Gider" if "Diğer Gider" in available else "Süpermarket")
+        chosen = default_cat if default_cat in available else (
+            available[0] if available else default_cat)
 
     return {
         "kind": kind,
@@ -687,4 +739,3 @@ def parse_quick_entry(raw_text: str) -> dict:
         "category": chosen,
         "description": description,
     }
-

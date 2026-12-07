@@ -669,6 +669,8 @@ EN = {
     "Devlet Teşviki": "Government Grant", "Piyango/Loto": "Lottery", "Miras": "Inheritance",
     "Borç Tahsilatı": "Debt Collection", "Nakit Hediye": "Cash Gift", "İade": "Refund",
     "İşlem tutarı çok büyük.": "The amount is too large.",
+    "Geçersiz tarih.": "The date could not be read.",
+    "Transfer": "Transfer",
     "Diğer Gider": "Other Expense", "Diğer Gelir": "Other Income",
     "Varlık Satışı": "Asset Sale", "Ev Kirası": "Rent", "Aidat": "Maintenance Fee",
     "Emlak Vergisi": "Property Tax", "Ev Bakım/Onarım": "Home Maintenance", "Ev Eşyası": "Household Items",
